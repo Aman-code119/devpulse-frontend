@@ -19,8 +19,8 @@ export default function FormInput({
   const inputType = isPassword ? (showPassword ? 'text' : 'password') : type
 
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-xs font-medium uppercase tracking-wider text-zinc-400">
+    <div className="space-y-1">
+      <label htmlFor={id} className="block text-[11px] font-medium uppercase tracking-wider text-zinc-400">
         {label}
       </label>
       <div className="relative">
@@ -38,7 +38,7 @@ export default function FormInput({
           disabled={disabled}
           minLength={minLength}
           autoComplete={autoComplete}
-          className={`w-full rounded-lg border border-slate-800 bg-slate-950/90 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${
+          className={`w-full rounded-lg border border-slate-800 bg-slate-950/90 py-1.5 text-sm text-zinc-100 placeholder-zinc-500 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:py-2 ${
             Icon ? 'pl-10' : 'pl-3.5'
           } ${isPassword ? 'pr-10' : 'pr-3.5'}`}
         />

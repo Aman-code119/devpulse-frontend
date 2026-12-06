@@ -27,6 +27,16 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      '/oauth2/authorization': {
+        target: 'http://localhost:8081',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/login/oauth2': {
+        target: 'http://localhost:8081',
+        changeOrigin: true,
+        secure: false,
+      },
     },
   },
 })

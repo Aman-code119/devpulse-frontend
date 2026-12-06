@@ -12,6 +12,7 @@ import {
   extractApiMessage,
   findArrayInPayload,
   formatDateTime,
+  getApiHealthStatus,
   getApiId,
   unwrapPayload,
 } from '../utils/apiHelpers'
@@ -264,12 +265,7 @@ export default function AdminUserDetailPage() {
                             )}
                           </td>
                           <td className={`px-4 ${cellPy}`}>
-                            <HealthBadge
-                              status={
-                                item.currentStatus ||
-                                (typeof item.status === 'string' ? item.status : item.isActive ? 'ACTIVE' : 'INACTIVE')
-                              }
-                            />
+                            <HealthBadge status={getApiHealthStatus(item)} />
                           </td>
                         </tr>
                       ))}

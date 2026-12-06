@@ -74,8 +74,8 @@ export default function AppLayout({ title, subtitle, actions, children }) {
 
   const handleLogout = async () => {
     setLoggingOut(true)
+    navigate('/', { replace: true })
     await logout()
-    navigate('/login', { replace: true })
   }
 
   const renderNavLinks = (isMobile = false) => (
@@ -106,7 +106,7 @@ export default function AppLayout({ title, subtitle, actions, children }) {
   )
 
   return (
-    <div className="dp-canvas relative flex min-h-screen text-zinc-100">
+    <div className="dp-canvas relative flex min-h-screen text-zinc-100 lg:h-screen lg:overflow-hidden">
       {/* Optional Architectural Grid + Role-Tinted Top Ambient Glow */}
       {preferences.showGridBackground && (
         <div
@@ -123,9 +123,9 @@ export default function AppLayout({ title, subtitle, actions, children }) {
         }`}
       />
 
-      {/* Desktop Sidebar */}
+      {/* Fixed Desktop Sidebar */}
       <aside
-        className={`${sidebarSurface} relative z-10 hidden shrink-0 flex-col border-r transition-all duration-200 lg:flex ${
+        className={`${sidebarSurface} relative z-10 hidden h-full shrink-0 flex-col overflow-y-auto border-r transition-all duration-200 lg:flex ${
           collapsed ? 'w-[76px]' : 'w-64'
         }`}
       >
@@ -213,7 +213,7 @@ export default function AppLayout({ title, subtitle, actions, children }) {
       )}
 
       {/* Main Column */}
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col lg:h-full lg:overflow-y-auto">
         {/* Top Navbar */}
         <header className="dp-border sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b bg-zinc-950/75 px-4 backdrop-blur-md sm:px-6">
           <div className="flex min-w-0 items-center gap-3">

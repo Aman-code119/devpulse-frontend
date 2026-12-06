@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, KeyRound, Loader2, Lock, Mail, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Lock, Mail, RefreshCw, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../api/axios'
@@ -7,95 +7,99 @@ import FormAlert from '../components/FormAlert'
 import FormInput from '../components/FormInput'
 import { extractErrorMessage, extractResponseMessage } from '../utils/auth'
 
-const MODES = {
-  REQUEST_OTP: 'request_otp',
-  VERIFY_OTP: 'verify_otp',
-  CHANGE_PASSWORD: 'change_password',
-}
+const STEPS = [
+  { id: 1, label: 'Email' },
+  { id: 2, label: 'Verify OTP' },
+  { id: 3, label: 'Reset Password' },
+]
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate()
 
-  const [mode, setMode] = useState(MODES.REQUEST_OTP)
+  const [step, setStep] = useState(1)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [resending, setResending] = useState(false)
 
-  // Step 1: passwordResetRequestDTO ({ email })
   const [email, setEmail] = useState('')
-
-  // Step 2: verifyOTPRequestDTO ({ email, otp, newPassword })
-  const [otpForm, setOtpForm] = useState({
-    otp: '',
-    newPassword: '',
-  })
-
-  // Mode 3: changePasswordRequestDTO ({ currentPassword, newPassword, confirmPassword })
-  const [changeForm, setChangeForm] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
-  })
-
-  const switchMode = (nextMode) => {
-    setError('')
-    setSuccess('')
-    setMode(nextMode)
-  }
+  const [otp, setOtp] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
 
   const handleRequestOtp = async (event) => {
     event.preventDefault()
+    const cleanEmail = email.trim()
+    if (!cleanEmail) {
+      setError('Please enter your registered email address.')
+      return
+    }
+
     setError('')
     setSuccess('')
     setSubmitting(true)
 
     try {
       const response = await api.post('/Create/request-forgot-Password', null, {
-        params: { email: email.trim() },
-      })
-      setSuccess(extractResponseMessage(response.data, 'OTP sent to your email address.'))
-      setMode(MODES.VERIFY_OTP)
-    } catch (err) {
-      setError(extractErrorMessage(err, 'Failed to request password reset OTP.'))
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const handleVerifyOtp = async (event) => {
-    event.preventDefault()
-    setError('')
-    setSuccess('')
-    setSubmitting(true)
-
-    try {
-      const response = await api.post('/Create/verifyOTP', {
-        email: email.trim(),
-        otp: otpForm.otp.trim(),
-        newPassword: otpForm.newPassword,
+        params: { email: cleanEmail },
       })
       setSuccess(
-        extractResponseMessage(
-          response.data,
-          'Password reset verified successfully. Redirecting to login...'
-        )
+        extractResponseMessage(response.data, 'OTP sent to your registered email.')
       )
-      setTimeout(() => {
-        navigate('/login', { replace: true })
-      }, 1200)
+      setStep(2)
     } catch (err) {
-      setError(extractErrorMessage(err, 'Invalid OTP or reset failed.'))
+      setError(extractErrorMessage(err, 'Failed to send password reset OTP.'))
     } finally {
       setSubmitting(false)
     }
   }
 
-  const handleChangePassword = async (event) => {
+  const handleResendOtp = async () => {
+    const cleanEmail = email.trim()
+    if (!cleanEmail) return
+
+    setError('')
+    setSuccess('')
+    setResending(true)
+
+    try {
+      const response = await api.post('/Create/request-forgot-Password', null, {
+        params: { email: cleanEmail },
+      })
+      setSuccess(
+        extractResponseMessage(response.data, 'OTP sent to your registered email.')
+      )
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to resend OTP.'))
+    } finally {
+      setResending(false)
+    }
+  }
+
+  const handleVerifyOtpStep = (event) => {
+    event.preventDefault()
+    const cleanOtp = otp.trim()
+    if (!cleanOtp) {
+      setError('Please enter the OTP sent to your registered email.')
+      return
+    }
+
+    setError('')
+    setSuccess('OTP verified. Enter and confirm your new password below.')
+    setStep(3)
+  }
+
+  const handleResetPassword = async (event) => {
     event.preventDefault()
     setError('')
     setSuccess('')
 
-    if (changeForm.newPassword !== changeForm.confirmPassword) {
+    if (!newPassword) {
+      setError('Please enter a new password.')
+      return
+    }
+
+    if (newPassword !== confirmPassword) {
       setError('New password and confirm password do not match.')
       return
     }
@@ -103,71 +107,86 @@ export default function ForgotPasswordPage() {
     setSubmitting(true)
 
     try {
-      const response = await api.patch('/Create/change-password', {
-        currentPassword: changeForm.currentPassword,
-        newPassword: changeForm.newPassword,
-        confirmPassword: changeForm.confirmPassword,
+      const response = await api.post('/Create/verifyOTP', {
+        email: email.trim(),
+        otp: otp.trim(),
+        newPassword,
       })
-      setSuccess(extractResponseMessage(response.data, 'Password changed successfully.'))
-      setChangeForm({ currentPassword: '', newPassword: '', confirmPassword: '' })
+      setSuccess(
+        extractResponseMessage(
+          response.data,
+          'Password reset successful. Redirecting to sign in...'
+        )
+      )
+      setOtp('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setTimeout(() => {
+        navigate('/login', { replace: true })
+      }, 1100)
     } catch (err) {
-      setError(extractErrorMessage(err, 'Failed to change password.'))
+      setError(extractErrorMessage(err, 'Invalid OTP or password reset failed.'))
     } finally {
       setSubmitting(false)
     }
   }
 
-  const isOtpFlow = mode === MODES.REQUEST_OTP || mode === MODES.VERIFY_OTP
+  const subtitleByStep = {
+    1: 'Enter your registered email to receive a one-time code',
+    2: 'Enter the verification OTP sent to your email',
+    3: 'Set a strong new password for your DevPulse account',
+  }
 
   return (
     <AuthLayout
-      title="Password Recovery"
-      subtitle="Reset via OTP or update an existing password"
+      title="Reset Password"
+      subtitle={subtitleByStep[step]}
       footer={
         <Link
           to="/login"
-          className="inline-flex items-center gap-1.5 font-medium text-blue-400 transition hover:text-blue-300"
+          className="inline-flex items-center gap-1.5 font-medium text-emerald-400 transition hover:text-emerald-300"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to sign in
         </Link>
       }
     >
-      {/* Mode Switcher */}
-      <div className="mb-5 grid grid-cols-2 gap-1 rounded-lg border border-zinc-800 bg-zinc-950 p-1">
-        <button
-          type="button"
-          onClick={() => switchMode(MODES.REQUEST_OTP)}
-          className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
-            isOtpFlow
-              ? 'bg-zinc-800 text-zinc-100 shadow-sm'
-              : 'text-zinc-400 hover:text-zinc-200'
-          }`}
-        >
-          Forgot Password (OTP)
-        </button>
-        <button
-          type="button"
-          onClick={() => switchMode(MODES.CHANGE_PASSWORD)}
-          className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
-            mode === MODES.CHANGE_PASSWORD
-              ? 'bg-zinc-800 text-zinc-100 shadow-sm'
-              : 'text-zinc-400 hover:text-zinc-200'
-          }`}
-        >
-          Change Password
-        </button>
+      {/* 3-Step Recovery Progress */}
+      <div className="mb-4 grid grid-cols-3 gap-1.5">
+        {STEPS.map((item) => {
+          const completed = step > item.id
+          const active = step === item.id
+          return (
+            <div
+              key={item.id}
+              className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition ${
+                active
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                  : completed
+                    ? 'border-emerald-500/20 bg-emerald-500/[0.04] text-emerald-400/90'
+                    : 'border-zinc-800 bg-zinc-950/70 text-zinc-500'
+              }`}
+            >
+              {completed ? (
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              ) : (
+                <span className="font-mono text-[10px]">{item.id}.</span>
+              )}
+              <span className="truncate">{item.label}</span>
+            </div>
+          )
+        })}
       </div>
 
-      <div className="space-y-4">
-        <FormAlert type="error" message={error} />
-        <FormAlert type="success" message={success} />
+      <div className="space-y-3">
+        <FormAlert type="error" message={error} onDismiss={() => setError('')} />
+        <FormAlert type="success" message={success} onDismiss={() => setSuccess('')} />
 
-        {mode === MODES.REQUEST_OTP && (
-          <form onSubmit={handleRequestOtp} className="space-y-4">
+        {step === 1 && (
+          <form onSubmit={handleRequestOtp} autoComplete="off" className="space-y-3.5">
             <FormInput
               id="reset-email"
-              label="Email"
+              label="Registered Email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -180,7 +199,7 @@ export default function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm shadow-blue-600/25 transition hover:bg-blue-500 focus:ring-2 focus:ring-blue-500/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-sm font-semibold text-zinc-950 shadow-sm shadow-emerald-500/20 transition hover:from-emerald-400 hover:to-cyan-400 focus:ring-2 focus:ring-emerald-500/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? (
                 <>
@@ -194,145 +213,127 @@ export default function ForgotPasswordPage() {
                 </>
               )}
             </button>
+          </form>
+        )}
 
-            <div className="text-center">
+        {step === 2 && (
+          <form onSubmit={handleVerifyOtpStep} autoComplete="off" className="space-y-3.5">
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-950/75 px-3 py-2 text-xs">
+              <span className="truncate text-zinc-300">
+                Email: <span className="font-medium text-zinc-100">{email.trim()}</span>
+              </span>
               <button
                 type="button"
-                onClick={() => switchMode(MODES.VERIFY_OTP)}
-                className="text-xs text-zinc-400 transition hover:text-blue-400"
+                onClick={() => {
+                  setError('')
+                  setSuccess('')
+                  setStep(1)
+                }}
+                className="shrink-0 font-medium text-emerald-400 transition hover:text-emerald-300"
               >
-                Already have an OTP? Verify &amp; reset password
+                Change
+              </button>
+            </div>
+
+            <FormInput
+              id="otp-code"
+              label="OTP Code"
+              type="text"
+              value={otp}
+              onChange={(e) => setOtp(e.target.value)}
+              placeholder="Enter 6-digit OTP from email"
+              icon={ShieldCheck}
+              autoComplete="one-time-code"
+              required
+            />
+
+            <button
+              type="submit"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-sm font-semibold text-zinc-950 shadow-sm shadow-emerald-500/20 transition hover:from-emerald-400 hover:to-cyan-400 focus:ring-2 focus:ring-emerald-500/40 focus:outline-none"
+            >
+              Verify OTP
+              <ArrowRight className="h-4 w-4" />
+            </button>
+
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={handleResendOtp}
+                disabled={resending}
+                className="inline-flex items-center gap-1.5 text-xs text-zinc-400 transition hover:text-emerald-300 disabled:opacity-60"
+              >
+                <RefreshCw className={`h-3 w-3 ${resending ? 'animate-spin' : ''}`} />
+                {resending ? 'Resending OTP...' : 'Resend OTP'}
               </button>
             </div>
           </form>
         )}
 
-        {mode === MODES.VERIFY_OTP && (
-          <form onSubmit={handleVerifyOtp} className="space-y-4">
-            <FormInput
-              id="verify-email"
-              label="Email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@company.com"
-              icon={Mail}
-              autoComplete="email"
-              required
-            />
-
-            <FormInput
-              id="otp"
-              label="OTP Code"
-              type="text"
-              value={otpForm.otp}
-              onChange={(e) => setOtpForm((prev) => ({ ...prev, otp: e.target.value }))}
-              placeholder="Enter OTP"
-              icon={ShieldCheck}
-              required
-            />
-
+        {step === 3 && (
+          <form onSubmit={handleResetPassword} autoComplete="off" className="space-y-3">
             <FormInput
               id="otp-new-password"
               label="New Password"
               type="password"
-              value={otpForm.newPassword}
-              onChange={(e) => setOtpForm((prev) => ({ ...prev, newPassword: e.target.value }))}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Enter new password"
               icon={Lock}
-              autoComplete="off"
+              autoComplete="new-password"
+              required
+            />
+
+            <FormInput
+              id="otp-confirm-password"
+              label="Confirm New Password"
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter new password"
+              icon={Lock}
+              autoComplete="new-password"
               required
             />
 
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm shadow-blue-600/25 transition hover:bg-blue-500 focus:ring-2 focus:ring-blue-500/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-sm font-semibold text-zinc-950 shadow-sm shadow-emerald-500/20 transition hover:from-emerald-400 hover:to-cyan-400 focus:ring-2 focus:ring-emerald-500/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Verifying OTP...
+                  Updating Password...
                 </>
               ) : (
                 <>
-                  Verify OTP &amp; Reset
+                  Confirm Password Reset
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}
             </button>
 
-            <div className="text-center">
+            <div className="flex items-center justify-between pt-0.5 text-xs">
               <button
                 type="button"
-                onClick={() => switchMode(MODES.REQUEST_OTP)}
-                className="text-xs text-zinc-400 transition hover:text-blue-400"
+                onClick={() => {
+                  setError('')
+                  setSuccess('')
+                  setStep(2)
+                }}
+                className="text-zinc-400 transition hover:text-emerald-300"
               >
-                Resend OTP
+                ← Edit OTP
+              </button>
+              <button
+                type="button"
+                onClick={handleResendOtp}
+                disabled={resending}
+                className="text-zinc-400 transition hover:text-emerald-300 disabled:opacity-60"
+              >
+                {resending ? 'Resending...' : 'Resend OTP'}
               </button>
             </div>
-          </form>
-        )}
-
-        {mode === MODES.CHANGE_PASSWORD && (
-          <form onSubmit={handleChangePassword} className="space-y-4">
-            <FormInput
-              id="current-password"
-              label="Current Password"
-              type="password"
-              value={changeForm.currentPassword}
-              onChange={(e) =>
-                setChangeForm((prev) => ({ ...prev, currentPassword: e.target.value }))
-              }
-              placeholder="Enter current password"
-              icon={KeyRound}
-              autoComplete="off"
-              required
-            />
-
-            <FormInput
-              id="change-new-password"
-              label="New Password"
-              type="password"
-              value={changeForm.newPassword}
-              onChange={(e) => setChangeForm((prev) => ({ ...prev, newPassword: e.target.value }))}
-              placeholder="Enter new password"
-              icon={Lock}
-              autoComplete="off"
-              required
-            />
-
-            <FormInput
-              id="confirm-password"
-              label="Confirm Password"
-              type="password"
-              value={changeForm.confirmPassword}
-              onChange={(e) =>
-                setChangeForm((prev) => ({ ...prev, confirmPassword: e.target.value }))
-              }
-              placeholder="Confirm new password"
-              icon={Lock}
-              autoComplete="off"
-              required
-            />
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm shadow-blue-600/25 transition hover:bg-blue-500 focus:ring-2 focus:ring-blue-500/40 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Updating password...
-                </>
-              ) : (
-                <>
-                  Update Password
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </button>
           </form>
         )}
       </div>

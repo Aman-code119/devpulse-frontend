@@ -10,6 +10,7 @@ import AdminUsersPage from './pages/AdminUsersPage'
 import AlertsPage from './pages/AlertsPage'
 import ApiDetailsPage from './pages/ApiDetailsPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import MonitoringApisPage from './pages/MonitoringApisPage'
 import OAuth2CallbackPage from './pages/OAuth2CallbackPage'
@@ -18,12 +19,9 @@ import SignupPage from './pages/SignupPage'
 import UserDashboard from './pages/UserDashboard'
 import { getDashboardPathByRole } from './utils/auth'
 
-function RootRedirect() {
-  const { isAuthenticated, user, role } = useAuth()
-  if (isAuthenticated && user && (role === 'USER' || role === 'ADMIN')) {
-    return <Navigate to={getDashboardPathByRole(role)} replace />
-  }
-  return <Navigate to="/login" replace />
+function DashboardAliasRedirect() {
+  const { role } = useAuth()
+  return <Navigate to={getDashboardPathByRole(role)} replace />
 }
 
 export default function App() {
@@ -32,7 +30,7 @@ export default function App() {
       <UiPreferencesProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<RootRedirect />} />
+            <Route path="/" element={<LandingPage />} />
 
             {/* Public Auth & OAuth2 Routes */}
             <Route
@@ -137,7 +135,23 @@ export default function App() {
               }
             />
 
-            {/* Common Protected Profile Route (USER & ADMIN) */}
+            {/* Common Protected Profile & Alias Routes */}
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['USER', 'ADMIN']}>
+                  <DashboardAliasRedirect />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <Navigate to="/admin/dashboard" replace />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/profile"
               element={

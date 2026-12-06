@@ -52,14 +52,13 @@ export default function LoginPage() {
 
   return (
     <AuthLayout
-      showShowcase
       title="Sign in to DevPulse"
       subtitle="Access your API monitoring workspace"
       footer={
         <>
           Don&apos;t have an account?{' '}
           <Link
-            to="/signup"
+            to="/register"
             className={`font-medium transition ${accent.text} ${accent.textHover}`}
           >
             Create an account
@@ -67,10 +66,10 @@ export default function LoginPage() {
         </>
       }
     >
-      <div className="space-y-4">
-        <GoogleOAuthButton />
+      <div className="space-y-2.5">
+        <GoogleOAuthButton compact />
 
-        <div className="relative flex items-center py-1">
+        <div className="relative flex items-center">
           <div className="flex-grow border-t border-slate-800" />
           <span className="mx-3 shrink text-[11px] font-medium uppercase tracking-wider text-zinc-500">
             or sign in with email
@@ -78,7 +77,7 @@ export default function LoginPage() {
           <div className="flex-grow border-t border-slate-800" />
         </div>
 
-        <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
+        <form onSubmit={handleSubmit} autoComplete="off" className="space-y-2.5">
           <FormAlert type="error" message={error} onDismiss={() => setError('')} />
 
           <FormInput

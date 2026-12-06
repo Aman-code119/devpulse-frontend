@@ -22,7 +22,15 @@ export function MethodBadge({ method }) {
 export function HealthBadge({ status }) {
   const upper = String(status || '').toUpperCase()
 
-  if (upper === 'UP' || upper === 'HEALTHY' || upper === 'OK' || upper === 'RESOLVED' || upper === 'RESOLVE') {
+  if (
+    upper === 'UP' ||
+    upper === 'HEALTHY' ||
+    upper === 'OK' ||
+    upper === 'SUCCESS' ||
+    upper === 'SUCCEEDED' ||
+    upper === 'RESOLVED' ||
+    upper === 'RESOLVE'
+  ) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -31,7 +39,15 @@ export function HealthBadge({ status }) {
     )
   }
 
-  if (upper === 'DOWN' || upper === 'OPEN' || upper === 'ERROR' || upper === 'FAILED') {
+  if (
+    upper === 'DOWN' ||
+    upper === 'OPEN' ||
+    upper === 'ERROR' ||
+    upper === 'FAILED' ||
+    upper === 'FAIL' ||
+    upper === 'UNHEALTHY' ||
+    upper === 'TIMEOUT'
+  ) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-0.5 text-xs font-medium text-red-300">
         <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
@@ -41,8 +57,8 @@ export function HealthBadge({ status }) {
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-800 px-2.5 py-0.5 text-xs font-medium text-zinc-300">
-      <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-600/60 bg-slate-800/80 px-2.5 py-0.5 text-xs font-medium text-slate-300">
+      <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
       {upper || 'UNKNOWN'}
     </span>
   )

@@ -12,10 +12,11 @@ import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUiPreferences } from '../context/UiPreferencesContext'
 import {
+  deriveMonitorHealthStatus,
   formatDateTime,
+  formatDiagnosticText,
   formatResponseTime,
   getApiId,
-  normalizeStatus,
 } from '../utils/apiHelpers'
 import { isFailedTelemetryLog } from '../utils/monitoringData'
 import { HealthBadge, MethodBadge } from './StatusBadge'
@@ -39,7 +40,7 @@ export default function MonitoringInsightsPanel({
 
   const uptimeMetric = useMemo(() => {
     if (recentLogs.length > 0) {
-      const upCount = recentLogs.filter((l) => normalizeStatus(l.status) === 'UP').length
+      const upCount = recentLogs.filter((l) => deriveMonitorHealthStatus(l) === 'UP').length
       const pct = (upCount / recentLogs.length) * 100
       return {
         available: true,
@@ -393,7 +394,7 @@ export default function MonitoringInsightsPanel({
                           Why It Failed
                         </div>
                         <p className="mt-1 text-xs leading-relaxed text-zinc-200">
-                          {log.reason ||
+                          {formatDiagnosticText(log.reason) ||
                             (isSlow
                               ? `Latency exceeded ${thresholdMs}ms threshold.`
                               : 'No reason recorded.')}
@@ -406,7 +407,8 @@ export default function MonitoringInsightsPanel({
                           How to Fix It
                         </div>
                         <p className="mt-1 text-xs leading-relaxed text-zinc-200">
-                          {log.suggestion || 'Inspect upstream endpoint logs and response headers.'}
+                          {formatDiagnosticText(log.suggestion) ||
+                            'Inspect upstream endpoint logs and response headers.'}
                         </p>
                       </div>
                     </div>
@@ -445,7 +447,7 @@ export default function MonitoringInsightsPanel({
 
                     {failed && log.reason && (
                       <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-red-300/90">
-                        {log.reason}
+                        {formatDiagnosticText(log.reason)}
                       </p>
                     )}
 
@@ -510,7 +512,7 @@ export default function MonitoringInsightsPanel({
                           {formatResponseTime(log.responseTime)}
                         </td>
                         <td className={`max-w-xs truncate px-4 text-zinc-400 ${cellPy}`}>
-                          {log.reason || 'OK'}
+                          {failed ? formatDiagnosticText(log.reason) || 'Error' : 'OK'}
                         </td>
                         <td className={`px-4 whitespace-nowrap text-zinc-400 ${cellPy}`}>
                           {formatDateTime(log.createdAt)}

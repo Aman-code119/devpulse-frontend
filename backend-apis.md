@@ -153,6 +153,36 @@ Use ONLY the endpoints listed below and the exact request/response DTO fields de
         }
       }
     },
+    "/Create/send-register-otp": {
+      "post": {
+        "tags": [
+          "user-controller"
+        ],
+        "operationId": "sendRegsiterOtp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendRegisterOtpRequestDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/Create/request-forgot-Password": {
       "post": {
         "tags": [
@@ -206,7 +236,7 @@ Use ONLY the endpoints listed below and the exact request/response DTO fields de
             "content": {
               "*/*": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/ApiResponseLoginResponseDTO"
                 }
               }
             }
@@ -861,6 +891,19 @@ Use ONLY the endpoints listed below and the exact request/response DTO fields de
           }
         }
       },
+      "SendRegisterOtpRequestDTO": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
       "passwordResetRequestDTO": {
         "type": "object",
         "properties": {
@@ -884,13 +927,53 @@ Use ONLY the endpoints listed below and the exact request/response DTO fields de
           "password": {
             "type": "string",
             "minLength": 1
+          },
+          "otp": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
           "email",
           "name",
+          "otp",
           "password"
         ]
+      },
+      "ApiResponseLoginResponseDTO": {
+        "type": "object",
+        "properties": {
+          "sucess": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LoginResponseDTO"
+          },
+          "timeStamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LoginResponseDTO": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "accessToken": {
+            "type": "string"
+          },
+          "refreshToken": {
+            "type": "string"
+          }
+        }
       },
       "LoginDTO": {
         "type": "object",
@@ -1086,7 +1169,6 @@ Use ONLY the endpoints listed below and the exact request/response DTO fields de
     }
   }
 }
-
 ## Free Trial APIs (Public — No Auth)
 - **POST `/api/trial/check`**
   - Request: `{ "url": "https://example.com", "method": "GET" }`

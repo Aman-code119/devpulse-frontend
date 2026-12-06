@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { flushSync } from 'react-dom'
 import api from '../api/axios'
 import {
   ACCESS_TOKEN_KEY,
@@ -85,7 +86,9 @@ export function AuthProvider({ children }) {
 
     setStoredTokens({ accessToken, refreshToken })
     setStoredUser(user)
-    setAuthState({ accessToken, refreshToken, user })
+    flushSync(() => {
+      setAuthState({ accessToken, refreshToken, user })
+    })
 
     return { accessToken, refreshToken, user, role, raw }
   }, [])
@@ -98,22 +101,44 @@ export function AuthProvider({ children }) {
         throw new Error('OAuth2 callback did not include an access token.')
       }
 
-      const role = normalizeRole(rawRole) || extractRole(null, accessToken)
+      const role = normalizeRole(rawRole) || extractRole(null, accessToken) || 'USER'
       const userEmail = extractEmail({ email: rawEmail }, accessToken, rawEmail)
       const user = { email: userEmail, role }
 
       setStoredTokens({ accessToken, refreshToken })
       setStoredUser(user)
-      setAuthState({ accessToken, refreshToken, user })
+      flushSync(() => {
+        setAuthState({ accessToken, refreshToken, user })
+      })
 
       return { accessToken, refreshToken, user, role }
     },
     []
   )
 
-  const signup = useCallback(async ({ name, email, password }) => {
-    const response = await api.post('/Create/newUser', { name, email, password })
-    return response.data
+  const signup = useCallback(async ({ name, email, password, otp }) => {
+    const response = await api.post('/Create/newUser', { name, email, password, otp })
+    const raw = response.data
+    const payload = raw?.data ?? raw
+    const { accessToken: rawAccess, refreshToken: rawRefresh } = extractTokens(payload)
+    const accessToken = sanitizeToken(rawAccess)
+    const refreshToken = sanitizeToken(rawRefresh)
+
+    if (!accessToken) {
+      throw new Error('Registration succeeded, but no access token was returned by the server.')
+    }
+
+    const role = extractRole(payload, accessToken) || 'USER'
+    const userEmail = extractEmail(payload, accessToken, email)
+    const user = { email: userEmail, role }
+
+    setStoredTokens({ accessToken, refreshToken })
+    setStoredUser(user)
+    flushSync(() => {
+      setAuthState({ accessToken, refreshToken, user })
+    })
+
+    return { accessToken, refreshToken, user, role, raw }
   }, [])
 
   const logout = useCallback(async () => {

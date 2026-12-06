@@ -1,7 +1,12 @@
 import { AlertCircle, ArrowUpRight, Clock, ExternalLink, Lightbulb, ShieldAlert, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useUiPreferences } from '../context/UiPreferencesContext'
-import { formatDateTime, formatResponseTime } from '../utils/apiHelpers'
+import {
+  deriveMonitorHealthStatus,
+  formatDateTime,
+  formatDiagnosticText,
+  formatResponseTime,
+} from '../utils/apiHelpers'
 import { HealthBadge, MethodBadge } from './StatusBadge'
 
 export default function IncidentDrawer({ incident, onClose, showLogsLink = true }) {
@@ -60,7 +65,7 @@ export default function IncidentDrawer({ incident, onClose, showLogsLink = true 
             <div className="dp-surface-elevated space-y-3.5 rounded-xl border p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <HealthBadge status={incident.status || 'DOWN'} />
+                  <HealthBadge status={deriveMonitorHealthStatus(incident)} />
                   {incident.method && <MethodBadge method={incident.method} />}
                 </div>
                 <span className="rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-red-300">
@@ -113,7 +118,8 @@ export default function IncidentDrawer({ incident, onClose, showLogsLink = true 
             </div>
             <div className="rounded-xl border border-red-500/25 bg-red-500/[0.06] p-4">
               <p className="text-[15px] leading-relaxed whitespace-pre-wrap break-words text-zinc-200">
-                {incident.reason || 'No failure reason was recorded for this health check.'}
+                {formatDiagnosticText(incident.reason) ||
+                  'No failure reason was recorded for this health check.'}
               </p>
             </div>
           </section>
@@ -126,7 +132,8 @@ export default function IncidentDrawer({ incident, onClose, showLogsLink = true 
             </div>
             <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-4">
               <p className="text-[15px] leading-relaxed whitespace-pre-wrap break-words text-zinc-200">
-                {incident.suggestion || 'No remediation suggestion was provided for this check.'}
+                {formatDiagnosticText(incident.suggestion) ||
+                  'No remediation suggestion was provided for this check.'}
               </p>
             </div>
           </section>

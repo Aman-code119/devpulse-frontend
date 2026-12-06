@@ -1,123 +1,259 @@
-const TELEMETRY_BARS = [
-  { h: 38, tone: 'emerald', delay: '0ms' },
-  { h: 46, tone: 'emerald', delay: '120ms' },
-  { h: 32, tone: 'emerald', delay: '240ms' },
-  { h: 42, tone: 'emerald', delay: '360ms' },
-  { h: 52, tone: 'emerald', delay: '480ms' },
-  { h: 36, tone: 'emerald', delay: '600ms' },
-  { h: 72, tone: 'amber', delay: '720ms' },
-  { h: 40, tone: 'emerald', delay: '840ms' },
-  { h: 34, tone: 'emerald', delay: '960ms' },
-  { h: 44, tone: 'emerald', delay: '1080ms' },
-  { h: 48, tone: 'emerald', delay: '1200ms' },
-  { h: 35, tone: 'emerald', delay: '1320ms' },
-  { h: 68, tone: 'amber', delay: '1440ms' },
-  { h: 40, tone: 'emerald', delay: '1560ms' },
-  { h: 36, tone: 'emerald', delay: '1680ms' },
-  { h: 92, tone: 'red', delay: '1800ms' },
-  { h: 86, tone: 'red', delay: '1920ms' },
-  { h: 44, tone: 'emerald', delay: '2040ms' },
-  { h: 38, tone: 'emerald', delay: '2160ms' },
-  { h: 48, tone: 'emerald', delay: '2280ms' },
-  { h: 64, tone: 'amber', delay: '2400ms' },
-  { h: 36, tone: 'emerald', delay: '2520ms' },
-  { h: 42, tone: 'emerald', delay: '2640ms' },
-  { h: 34, tone: 'emerald', delay: '2760ms' },
-]
+import {
+  AlertCircle,
+  BellRing,
+  CheckCircle2,
+  Clock,
+  Cpu,
+  Globe,
+  Lightbulb,
+  Send,
+  Timer,
+} from 'lucide-react'
+import { useEffect, useState } from 'react'
 
-const BAR_TONES = {
-  emerald: 'bg-emerald-400/85 shadow-[0_0_8px_rgba(16,185,129,0.45)]',
-  amber: 'bg-amber-400/90 shadow-[0_0_8px_rgba(251,191,36,0.45)]',
-  red: 'bg-red-500/95 shadow-[0_0_10px_rgba(239,68,68,0.6)]',
+const SCENARIOS = {
+  healthy: {
+    id: 'healthy',
+    tabLabel: '200 OK — Healthy',
+    method: 'GET',
+    endpoint: 'https://api.devpulse.dev/v1/orders',
+    statusBadge: '200 OK · UP',
+    latency: '44 ms',
+    queueLabel: 'Standby (Healthy)',
+    reasonTitle: 'Root Cause (Reason)',
+    reasonText:
+      'Request processed successfully. Target API responded within SLA and passed payload validation.',
+    fixTitle: 'Recommended Fix (Suggestion)',
+    fixText: 'API is healthy and responding normally. No remediation action required.',
+  },
+  incident: {
+    id: 'incident',
+    tabLabel: '502 Bad Gateway — Incident',
+    method: 'GET',
+    endpoint: 'https://api.devpulse.dev/v1/payments/sync',
+    statusBadge: '502 BAD GATEWAY · DOWN',
+    latency: '892 ms',
+    queueLabel: 'Email Alert Queued',
+    reasonTitle: 'Root Cause (Reason)',
+    reasonText:
+      'Upstream payment gateway timed out after 5000 ms waiting on connection pool availability.',
+    fixTitle: 'Recommended Fix (Suggestion)',
+    fixText:
+      'Inspect upstream payment worker health, increase gateway timeout threshold, and verify pool limits.',
+  },
 }
 
+const PIPELINE_NODES = [
+  { id: 'scheduler', label: 'Probe Scheduler', sub: '60s cadence', icon: Timer },
+  { id: 'client', label: 'HTTP Client', sub: 'TLS + Headers', icon: Send },
+  { id: 'target', label: 'Target Endpoint', sub: 'Live response', icon: Globe },
+  { id: 'engine', label: 'Diagnostic Engine', sub: 'Status & root cause', icon: Cpu },
+  { id: 'queue', label: 'Alert Queue', sub: 'Notification router', icon: BellRing },
+]
+
 export default function MonitoringAnimation() {
+  const [scenarioKey, setScenarioKey] = useState('healthy')
+  const [autoCycle, setAutoCycle] = useState(true)
+
+  useEffect(() => {
+    if (!autoCycle) return undefined
+    const timer = setInterval(() => {
+      setScenarioKey((prev) => (prev === 'healthy' ? 'incident' : 'healthy'))
+    }, 5200)
+    return () => clearInterval(timer)
+  }, [autoCycle])
+
+  const handleSelectScenario = (key) => {
+    setScenarioKey(key)
+    setAutoCycle(false)
+  }
+
+  const active = SCENARIOS[scenarioKey]
+  const isIncident = scenarioKey === 'incident'
+
   return (
-    <div className="dp-surface relative overflow-hidden rounded-xl border p-3.5 shadow-lg shadow-black/40">
-      {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
-          Live Latency &amp; Packet Stream
-        </span>
-
-        <span className="inline-flex items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-950/90 px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-200">
-          <span className="h-1.5 w-1.5 animate-ping rounded-full bg-emerald-400" />
-          AVG: 48ms | 99.9% UP
-        </span>
-      </div>
-
-      {/* 24 Vertical Telemetry Bars */}
-      <div className="my-2.5 flex h-11 items-end gap-1 rounded-lg border border-zinc-800/90 bg-zinc-950/85 px-2.5 py-2">
-        {TELEMETRY_BARS.map((bar, idx) => (
-          <div
-            key={idx}
-            className={`animate-dp-bar flex-1 rounded-t-xs ${BAR_TONES[bar.tone]}`}
-            style={{
-              height: `${bar.h}%`,
-              animationDelay: bar.delay,
-            }}
+    <div className="rounded-2xl border border-zinc-800/90 bg-[#0D1017]/95 p-5 shadow-[0_24px_64px_-24px_rgba(0,0,0,0.85)] sm:p-6">
+      {/* Header + Scenario Switcher */}
+      <div className="flex flex-col justify-between gap-4 border-b border-zinc-800/80 pb-5 md:flex-row md:items-center">
+        <div className="flex items-center gap-3">
+          <span
+            className={`h-2.5 w-2.5 rounded-full ${
+              isIncident
+                ? 'animate-pulse bg-rose-400 shadow-[0_0_10px_rgba(251,113,133,0.9)]'
+                : 'animate-pulse bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)]'
+            }`}
           />
-        ))}
+          <div>
+            <h3 className="text-sm font-semibold tracking-tight text-zinc-100 sm:text-base">
+              Live Request Trace &amp; Root-Cause Engine
+            </h3>
+            <p className="text-xs text-zinc-400">
+              End-to-end probe execution, HTTP classification, and instant remediation insight
+            </p>
+          </div>
+        </div>
+
+        <div className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950/90 p-1">
+          <button
+            type="button"
+            onClick={() => handleSelectScenario('healthy')}
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              !isIncident
+                ? 'border border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
+                : 'border border-transparent text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            200 OK — Healthy
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSelectScenario('incident')}
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              isIncident
+                ? 'border border-rose-500/35 bg-rose-500/15 text-rose-300'
+                : 'border border-transparent text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            502 Bad Gateway — Incident
+          </button>
+        </div>
       </div>
 
-      {/* Incoming Health Checks + Default Expanded 502 Diagnostic */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800/60 bg-zinc-950/55 px-2.5 py-1.5 text-xs">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.85)]" />
-            <span className="shrink-0 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-              200 OK
+      {/* Animated Horizontal Request Pipeline */}
+      <div className="mt-6 rounded-xl border border-zinc-800/80 bg-[#090B10] p-4 sm:p-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:items-center lg:gap-0">
+          {PIPELINE_NODES.map((node, index) => {
+            const Icon = node.icon
+            const isAlertNode = node.id === 'queue'
+            const isHighlightedIncident =
+              isIncident && (node.id === 'target' || node.id === 'engine' || node.id === 'queue')
+
+            const nodeBorder = isHighlightedIncident
+              ? 'border-rose-500/40 bg-rose-500/[0.08]'
+              : 'border-emerald-500/30 bg-emerald-500/[0.06]'
+
+            const iconTone = isHighlightedIncident
+              ? 'border-rose-500/35 bg-rose-500/15 text-rose-300'
+              : 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
+
+            const trackColor = isIncident
+              ? 'via-rose-400 shadow-[0_0_10px_rgba(251,113,133,0.9)]'
+              : 'via-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)]'
+
+            return (
+              <div key={node.id} className="contents lg:flex lg:flex-1 lg:items-center">
+                <div
+                  className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors duration-300 lg:min-w-0 lg:flex-1 ${nodeBorder}`}
+                >
+                  <div
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${iconTone}`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-zinc-100">{node.label}</p>
+                    <p
+                      className={`truncate font-mono text-[10px] ${
+                        isAlertNode && isIncident ? 'text-amber-300' : 'text-zinc-400'
+                      }`}
+                    >
+                      {isAlertNode ? active.queueLabel : node.sub}
+                    </p>
+                  </div>
+                </div>
+
+                {index < PIPELINE_NODES.length - 1 && (
+                  <div
+                    aria-hidden="true"
+                    className="relative mx-1.5 hidden h-[2px] w-7 shrink-0 overflow-hidden rounded-full bg-zinc-800 lg:block xl:w-10"
+                  >
+                    <div
+                      className={`animate-dp-pulse-travel h-full w-1/2 rounded-full bg-gradient-to-r from-transparent to-transparent ${trackColor}`}
+                      style={{ animationDelay: `${index * 260}ms` }}
+                    />
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Clean Aligned Diagnostic Panel */}
+      <div className="mt-5 rounded-xl border border-zinc-800/90 bg-zinc-950/75 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <span className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 font-mono text-[11px] font-semibold text-zinc-200">
+              {active.method}
             </span>
-            <span className="truncate font-mono text-[11px] text-zinc-300">GET /v1/health</span>
+            <span className="truncate font-mono text-xs text-zinc-200 sm:text-sm">
+              {active.endpoint}
+            </span>
           </div>
-          <div className="flex shrink-0 items-center gap-2.5 font-mono text-[11px]">
-            <span className="text-zinc-300">42ms</span>
-            <span className="hidden text-zinc-500 sm:inline">18:54:02</span>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold ${
+                isIncident
+                  ? 'border-rose-500/35 bg-rose-500/15 text-rose-300'
+                  : 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isIncident ? 'bg-rose-400' : 'bg-emerald-400'
+                }`}
+              />
+              {active.statusBadge}
+            </span>
+
+            <span className="inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-0.5 font-mono text-xs text-zinc-300">
+              <Clock className="h-3 w-3 text-cyan-400" />
+              {active.latency}
+            </span>
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800/60 bg-zinc-950/55 px-2.5 py-1.5 text-xs">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.85)]" />
-            <span className="shrink-0 rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
-              401 Unauthorized
-            </span>
-            <span className="truncate font-mono text-[11px] text-zinc-300">POST /v1/orders</span>
-          </div>
-          <div className="flex shrink-0 items-center gap-2.5 font-mono text-[11px]">
-            <span className="text-amber-300">118ms</span>
-            <span className="hidden text-zinc-500 sm:inline">18:54:17</span>
-          </div>
-        </div>
-
-        {/* 502 Row Expanded by Default */}
-        <div className="rounded-lg border border-red-500/30 bg-red-500/[0.06] p-2.5">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-400 shadow-[0_0_8px_rgba(248,113,113,0.9)]" />
-              <span className="shrink-0 rounded border border-red-500/40 bg-red-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-red-300">
-                502 Bad Gateway
-              </span>
-              <span className="truncate font-mono text-[11px] font-medium text-zinc-100">
-                GET /v1/payments
-              </span>
+        {/* Side-by-Side Reason & Recommended Fix */}
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div
+            className={`rounded-xl border p-4 ${
+              isIncident
+                ? 'border-rose-500/25 bg-rose-500/[0.06]'
+                : 'border-emerald-500/25 bg-emerald-500/[0.06]'
+            }`}
+          >
+            <div
+              className={`flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider ${
+                isIncident ? 'text-rose-300' : 'text-emerald-300'
+              }`}
+            >
+              {isIncident ? (
+                <AlertCircle className="h-3.5 w-3.5" />
+              ) : (
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              )}
+              {active.reasonTitle}
             </div>
-            <div className="flex shrink-0 items-center gap-2.5 font-mono text-[11px]">
-              <span className="text-red-300">892ms</span>
-              <span className="hidden text-zinc-500 sm:inline">18:54:31</span>
-            </div>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-200">{active.reasonText}</p>
           </div>
 
-          <div className="mt-2 space-y-1 rounded-md border border-zinc-800/90 bg-zinc-950/90 px-2.5 py-2 font-mono text-[11px] leading-snug">
-            <div className="text-red-300">
-              <span className="font-semibold text-red-400">WHY:</span> Upstream server timed out
-              after 5000ms (Connection Refused)
+          <div
+            className={`rounded-xl border p-4 ${
+              isIncident
+                ? 'border-amber-500/25 bg-amber-500/[0.06]'
+                : 'border-zinc-800 bg-zinc-900/60'
+            }`}
+          >
+            <div
+              className={`flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider ${
+                isIncident ? 'text-amber-300' : 'text-zinc-300'
+              }`}
+            >
+              <Lightbulb className="h-3.5 w-3.5 text-amber-400" />
+              {active.fixTitle}
             </div>
-            <div className="text-amber-200/90">
-              <span className="font-semibold text-amber-400">FIX:</span> Check upstream service
-              health or increase gateway timeout config.
-            </div>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-200">{active.fixText}</p>
           </div>
         </div>
       </div>

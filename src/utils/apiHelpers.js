@@ -97,3 +97,79 @@ export function normalizeStatus(value) {
   if (typeof value !== 'string') return ''
   return value.trim().toUpperCase()
 }
+
+const UP_STATUS_VALUES = new Set([
+  'UP',
+  'OK',
+  'HEALTHY',
+  'SUCCESS',
+  'SUCCEEDED',
+  'ACTIVE',
+  'RESOLVED',
+  'RESOLVE',
+])
+
+const DOWN_STATUS_VALUES = new Set([
+  'DOWN',
+  'ERROR',
+  'FAILED',
+  'FAIL',
+  'UNHEALTHY',
+  'TIMEOUT',
+  'OPEN',
+])
+
+export function deriveMonitorHealthStatus(entry) {
+  if (!entry) return 'UNKNOWN'
+
+  if (typeof entry === 'string') {
+    const upper = normalizeStatus(entry)
+    if (UP_STATUS_VALUES.has(upper)) return 'UP'
+    if (DOWN_STATUS_VALUES.has(upper)) return 'DOWN'
+    return upper || 'UNKNOWN'
+  }
+
+  if (typeof entry !== 'object') return 'UNKNOWN'
+
+  const rawCode = entry.statusCode ?? entry.httpStatus ?? entry.code
+  const code =
+    rawCode !== null && rawCode !== undefined && rawCode !== '' ? Number(rawCode) : NaN
+
+  if (!Number.isNaN(code)) {
+    if (code >= 200 && code < 300) return 'UP'
+    if (code >= 400 || code === 0) return 'DOWN'
+  }
+
+  const rawStatus = entry.currentStatus ?? entry.status ?? entry.healthStatus
+  if (typeof rawStatus === 'boolean') {
+    return rawStatus ? 'UP' : 'DOWN'
+  }
+  if (typeof rawStatus === 'string') {
+    const upper = normalizeStatus(rawStatus)
+    if (UP_STATUS_VALUES.has(upper)) return 'UP'
+    if (DOWN_STATUS_VALUES.has(upper)) return 'DOWN'
+    return upper || 'UNKNOWN'
+  }
+
+  return 'UNKNOWN'
+}
+
+export function getApiHealthStatus(apiItem) {
+  if (!apiItem || typeof apiItem !== 'object') return 'UNKNOWN'
+  const raw = apiItem.currentStatus
+  if (typeof raw === 'string' && raw.trim()) {
+    return deriveMonitorHealthStatus(raw)
+  }
+  return 'UNKNOWN'
+}
+
+export function isFailureEntry(entry) {
+  return deriveMonitorHealthStatus(entry) === 'DOWN'
+}
+
+export function formatDiagnosticText(text) {
+  if (text === null || text === undefined) return ''
+  return String(text)
+    .trim()
+    .replace(/([a-z]{2,})([.!?])([A-Z])/g, '$1$2 $3')
+}

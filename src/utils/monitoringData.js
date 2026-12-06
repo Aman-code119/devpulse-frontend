@@ -1,16 +1,14 @@
 import api from '../api/axios'
-import { findArrayInPayload, getApiId, normalizeStatus, unwrapPayload } from './apiHelpers'
+import {
+  deriveMonitorHealthStatus,
+  findArrayInPayload,
+  getApiId,
+  isFailureEntry,
+  unwrapPayload,
+} from './apiHelpers'
 
 export function isFailedTelemetryLog(log) {
-  const st = normalizeStatus(log?.status)
-  const code = Number(log?.statusCode)
-  return (
-    st === 'DOWN' ||
-    st === 'ERROR' ||
-    st === 'FAILED' ||
-    (!Number.isNaN(code) && code >= 400) ||
-    Boolean(log?.reason)
-  )
+  return isFailureEntry(log)
 }
 
 export async function fetchAggregatedMonitoringData() {
@@ -37,6 +35,7 @@ export async function fetchAggregatedMonitoringData() {
     list.forEach((entry) => {
       combined.push({
         ...entry,
+        status: deriveMonitorHealthStatus(entry),
         apiId: parentId,
         apiName: entry.apiName || parentApi.apiName,
         url: entry.url || parentApi.url,
@@ -51,5 +50,20 @@ export async function fetchAggregatedMonitoringData() {
     return tb - ta
   })
 
-  return { apis: apiList, logs: combined }
+  // Re-sync Monitored APIs list after log fetch so currentStatus and Live Endpoint Stream match
+  let syncedApis = apiList
+  try {
+    const freshApisRes = await api.get('/checklog/user/apis')
+    const freshPayload = unwrapPayload(freshApisRes)
+    const freshList = Array.isArray(freshPayload)
+      ? freshPayload
+      : findArrayInPayload(freshPayload)
+    if (freshList.length > 0 || apiList.length === 0) {
+      syncedApis = freshList
+    }
+  } catch {
+    // Keep initial list if re-sync fails
+  }
+
+  return { apis: syncedApis, logs: combined }
 }

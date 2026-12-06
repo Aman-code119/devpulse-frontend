@@ -14,6 +14,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 
 const PUBLIC_ENDPOINTS = [
   '/Create/login',
+  '/Create/send-register-otp',
   '/Create/newUser',
   '/Create/request-forgot-Password',
   '/Create/verifyOTP',

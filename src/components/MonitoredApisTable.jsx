@@ -9,15 +9,12 @@ import {
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUiPreferences } from '../context/UiPreferencesContext'
-import { getApiId, isApiActive, normalizeStatus } from '../utils/apiHelpers'
+import { getApiHealthStatus, getApiId, isApiActive } from '../utils/apiHelpers'
 import { HealthBadge, MethodBadge } from './StatusBadge'
 
 function isApiFailingOrInactive(item) {
   if (!isApiActive(item)) return true
-  const rawStatus = normalizeStatus(
-    item.currentStatus || item.healthStatus || (typeof item.status === 'string' ? item.status : '')
-  )
-  return rawStatus === 'DOWN' || rawStatus === 'ERROR' || rawStatus === 'FAILED'
+  return getApiHealthStatus(item) === 'DOWN'
 }
 
 export default function MonitoredApisTable({
@@ -147,10 +144,7 @@ export default function MonitoredApisTable({
             const apiId = getApiId(item)
             const hasValidId = apiId !== null && apiId !== undefined
             const active = isApiActive(item)
-            const currentHealth =
-              item.currentStatus ||
-              item.healthStatus ||
-              (typeof item.status === 'string' ? item.status : null)
+            const currentHealth = getApiHealthStatus(item)
             const toggling = hasValidId && togglingId === apiId
 
             return (
@@ -164,7 +158,7 @@ export default function MonitoredApisTable({
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <MethodBadge method={item.method} />
-                        {currentHealth && <HealthBadge status={currentHealth} />}
+                        <HealthBadge status={currentHealth} />
                       </div>
                       <h3 className="truncate pt-1 text-base font-semibold text-zinc-100">
                         {item.apiName || 'Unnamed API'}
@@ -226,10 +220,7 @@ export default function MonitoredApisTable({
                 const apiId = getApiId(item)
                 const hasValidId = apiId !== null && apiId !== undefined
                 const active = isApiActive(item)
-                const currentHealth =
-                  item.currentStatus ||
-                  item.healthStatus ||
-                  (typeof item.status === 'string' ? item.status : null)
+                const currentHealth = getApiHealthStatus(item)
                 const toggling = hasValidId && togglingId === apiId
 
                 return (
@@ -250,7 +241,7 @@ export default function MonitoredApisTable({
                         >
                           {item.apiName || 'Unnamed API'}
                         </button>
-                        {currentHealth && <HealthBadge status={currentHealth} />}
+                        <HealthBadge status={currentHealth} />
                       </div>
                     </td>
 

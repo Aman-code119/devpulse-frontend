@@ -2,6 +2,7 @@ import {
   Activity,
   AlertCircle,
   AlertTriangle,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Layers,
@@ -21,11 +22,14 @@ import { HealthBadge, MethodBadge } from '../components/StatusBadge'
 import { useUiPreferences } from '../context/UiPreferencesContext'
 import { useAutoRefresh } from '../hooks/useAutoRefresh'
 import {
+  deriveMonitorHealthStatus,
   findArrayInPayload,
   formatDateTime,
+  formatDiagnosticText,
   formatResponseTime,
+  getApiHealthStatus,
   getApiId,
-  normalizeStatus,
+  isFailureEntry,
   unwrapPayload,
 } from '../utils/apiHelpers'
 import { extractErrorMessage } from '../utils/auth'
@@ -72,15 +76,10 @@ export default function ApiDetailsPage() {
     setError('')
     setReferenceTimestamp(Date.now())
 
-    const requests = [
+    const [currentRes, logsRes] = await Promise.allSettled([
       api.get(`/checklog/user/current-monitoring/${apiId}`),
       api.get(`/checklog/user/monitorlog/${apiId}`),
-    ]
-    if (!passedApi?.apiName) {
-      requests.push(api.get('/checklog/user/apis'))
-    }
-
-    const [currentRes, logsRes, apisRes] = await Promise.allSettled(requests)
+    ])
 
     if (currentRes.status === 'fulfilled') {
       const currentData = unwrapPayload(currentRes.value)
@@ -101,17 +100,20 @@ export default function ApiDetailsPage() {
       )
     }
 
-    if (apisRes && apisRes.status === 'fulfilled') {
-      const apisData = unwrapPayload(apisRes.value)
+    try {
+      const apisRes = await api.get('/checklog/user/apis')
+      const apisData = unwrapPayload(apisRes)
       const list = Array.isArray(apisData) ? apisData : findArrayInPayload(apisData)
       const match = list.find((item) => String(getApiId(item)) === String(apiId))
       if (match) {
         setResolvedApiMeta(match)
       }
+    } catch {
+      // Keep existing metadata if /user/apis sync fails
     }
 
     setLoading(false)
-  }, [apiId, passedApi])
+  }, [apiId])
 
   useEffect(() => {
     fetchDetails()
@@ -119,17 +121,14 @@ export default function ApiDetailsPage() {
 
   useAutoRefresh(fetchDetails)
 
-  // Latest failure diagnostic insight
+  // Latest diagnostic insight (prioritize genuine failures; show healthy check info cleanly when UP)
   const latestDiagnostic = useMemo(() => {
-    if (
-      currentMonitoring &&
-      (normalizeStatus(currentMonitoring.status) === 'DOWN' ||
-        currentMonitoring.reason ||
-        currentMonitoring.suggestion)
-    ) {
+    const currentFailed = isFailureEntry(currentMonitoring)
+    if (currentFailed) {
       return {
+        isHealthy: false,
         source: 'Current Check',
-        status: currentMonitoring.status,
+        status: deriveMonitorHealthStatus(currentMonitoring),
         statusCode: currentMonitoring.statusCode,
         createdAt: currentMonitoring.createdAt || currentMonitoring.checkedAt,
         reason: currentMonitoring.reason,
@@ -143,35 +142,56 @@ export default function ApiDetailsPage() {
       return tb - ta
     })
 
-    const failureLog = sortedLogs.find(
-      (log) =>
-        normalizeStatus(log.status) === 'DOWN' ||
-        Boolean(log.reason) ||
-        Boolean(log.suggestion)
-    )
+    if (
+      currentMonitoring &&
+      (currentMonitoring.reason || currentMonitoring.suggestion)
+    ) {
+      return {
+        isHealthy: true,
+        source: 'Current Check',
+        status: deriveMonitorHealthStatus(currentMonitoring),
+        statusCode: currentMonitoring.statusCode,
+        createdAt: currentMonitoring.createdAt || currentMonitoring.checkedAt,
+        reason: currentMonitoring.reason,
+        suggestion: currentMonitoring.suggestion,
+      }
+    }
 
-    if (!failureLog) return null
+    const failureLog = sortedLogs.find((log) => isFailureEntry(log))
+    if (failureLog) {
+      return {
+        isHealthy: false,
+        source: 'Latest Failure Log',
+        status: deriveMonitorHealthStatus(failureLog),
+        statusCode: failureLog.statusCode,
+        createdAt: failureLog.createdAt,
+        reason: failureLog.reason,
+        suggestion: failureLog.suggestion,
+      }
+    }
+
+    const annotatedHealthy = sortedLogs.find((log) => log.reason || log.suggestion)
+    if (!annotatedHealthy) return null
 
     return {
-      source: 'Latest Failure Log',
-      status: failureLog.status,
-      statusCode: failureLog.statusCode,
-      createdAt: failureLog.createdAt,
-      reason: failureLog.reason,
-      suggestion: failureLog.suggestion,
+      isHealthy: true,
+      source: 'Latest Check',
+      status: deriveMonitorHealthStatus(annotatedHealthy),
+      statusCode: annotatedHealthy.statusCode,
+      createdAt: annotatedHealthy.createdAt,
+      reason: annotatedHealthy.reason,
+      suggestion: annotatedHealthy.suggestion,
     }
   }, [currentMonitoring, logs])
 
-  // Compact Error Summary grouped from fetched logs
+  // Compact Error Summary grouped from fetched logs (failures only)
   const errorSummaryGroups = useMemo(() => {
     const map = new Map()
     logs.forEach((log) => {
-      const st = normalizeStatus(log.status)
-      const isFailure = st === 'DOWN' || (log.statusCode && Number(log.statusCode) >= 400)
-      if (!isFailure && !log.reason) return
+      if (!isFailureEntry(log)) return
 
       const codePart = log.statusCode ?? 'ERR'
-      const reasonPart = log.reason ? String(log.reason).trim() : 'Request failed'
+      const reasonPart = log.reason ? formatDiagnosticText(log.reason) : 'Request failed'
       const key = `${codePart}::${reasonPart}`
 
       const existing = map.get(key)
@@ -203,7 +223,7 @@ export default function ApiDetailsPage() {
         return tb - ta
       })
       .filter((log) => {
-        const st = normalizeStatus(log.status)
+        const st = deriveMonitorHealthStatus(log)
         if (statusFilter !== 'ALL' && st !== statusFilter) return false
 
         if (timeRange !== 'ALL' && log.createdAt) {
@@ -216,12 +236,12 @@ export default function ApiDetailsPage() {
 
         if (selectedErrorKey) {
           const codePart = log.statusCode ?? 'ERR'
-          const reasonPart = log.reason ? String(log.reason).trim() : 'Request failed'
+          const reasonPart = log.reason ? formatDiagnosticText(log.reason) : 'Request failed'
           if (`${codePart}::${reasonPart}` !== selectedErrorKey) return false
         }
 
         if (q) {
-          const haystack = [log.status, log.statusCode, log.reason, log.suggestion]
+          const haystack = [st, log.statusCode, log.reason, log.suggestion]
             .filter(Boolean)
             .join(' ')
             .toLowerCase()
@@ -237,7 +257,7 @@ export default function ApiDetailsPage() {
     const groups = []
 
     filteredLogs.forEach((log, idx) => {
-      const st = normalizeStatus(log.status) || 'UNKNOWN'
+      const st = deriveMonitorHealthStatus(log)
       const code = log.statusCode ?? ''
       const reason = log.reason ? String(log.reason).trim() : ''
       const signature = `${st}::${code}::${reason}`
@@ -261,7 +281,7 @@ export default function ApiDetailsPage() {
         groups.push({
           rowKey: `grp-${log.id ?? idx}-${groups.length}`,
           signature,
-          status: log.status,
+          status: st,
           statusCode: log.statusCode,
           reason: log.reason,
           suggestion: log.suggestion,
@@ -285,7 +305,7 @@ export default function ApiDetailsPage() {
       ? groupedLogs
       : filteredLogs.map((log, idx) => ({
           rowKey: log.id ?? idx,
-          status: log.status,
+          status: deriveMonitorHealthStatus(log),
           statusCode: log.statusCode,
           reason: log.reason,
           suggestion: log.suggestion,
@@ -297,17 +317,8 @@ export default function ApiDetailsPage() {
 
   const displayedRows = isWarRoom
     ? baseRows.filter((row) => {
-        const st = normalizeStatus(row.status)
-        const code = Number(row.statusCode)
         const rt = Number(row.avgResponseTime)
-        return (
-          st === 'DOWN' ||
-          st === 'ERROR' ||
-          st === 'FAILED' ||
-          (!Number.isNaN(code) && code >= 400) ||
-          Boolean(row.reason) ||
-          (!Number.isNaN(rt) && rt > thresholdMs)
-        )
+        return isFailureEntry(row) || (!Number.isNaN(rt) && rt > thresholdMs)
       })
     : baseRows
 
@@ -315,6 +326,9 @@ export default function ApiDetailsPage() {
     currentMonitoring?.apiName || resolvedApiMeta?.apiName || passedApi?.apiName || 'Monitored API'
   const apiUrl = currentMonitoring?.url || resolvedApiMeta?.url || passedApi?.url
   const apiMethod = currentMonitoring?.method || resolvedApiMeta?.method || passedApi?.method
+  const apiCurrentStatus = resolvedApiMeta?.currentStatus
+    ? getApiHealthStatus(resolvedApiMeta)
+    : deriveMonitorHealthStatus(currentMonitoring)
   const cellPy = isDevops ? 'py-1.5' : isCompact ? 'py-2.5' : 'py-4'
   const cardPad = mode === 'executive' ? 'p-6' : isDevops ? 'p-4' : 'p-5'
 
@@ -349,7 +363,7 @@ export default function ApiDetailsPage() {
               <h2 className="text-sm font-semibold text-zinc-100">Current Monitoring Status</h2>
               {apiMethod && <MethodBadge method={apiMethod} />}
             </div>
-            {!loading && <HealthBadge status={currentMonitoring?.status || 'UNKNOWN'} />}
+            {!loading && <HealthBadge status={apiCurrentStatus} />}
           </div>
 
           {loading && !currentMonitoring ? (
@@ -365,7 +379,7 @@ export default function ApiDetailsPage() {
                   Status
                 </div>
                 <div className="mt-1.5">
-                  <HealthBadge status={currentMonitoring.status || 'UNKNOWN'} />
+                  <HealthBadge status={apiCurrentStatus} />
                 </div>
               </div>
 
@@ -404,13 +418,24 @@ export default function ApiDetailsPage() {
           <section className={`${cardSurfaceClass} rounded-xl p-5`}>
             <div className="dp-border flex flex-wrap items-center justify-between gap-2 border-b pb-3.5">
               <div className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-red-400" />
+                {latestDiagnostic.isHealthy ? (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                ) : (
+                  <AlertCircle className="h-4 w-4 text-red-400" />
+                )}
                 <h2 className="text-sm font-semibold text-zinc-100">
-                  Diagnostic Insight ({latestDiagnostic.source})
+                  {latestDiagnostic.isHealthy ? 'Health Check Summary' : 'Diagnostic Insight'} (
+                  {latestDiagnostic.source})
                 </h2>
                 {latestDiagnostic.statusCode !== undefined &&
                   latestDiagnostic.statusCode !== null && (
-                    <span className="rounded border border-red-500/30 bg-red-500/10 px-2 py-0.5 font-mono text-xs text-red-300">
+                    <span
+                      className={`rounded border px-2 py-0.5 font-mono text-xs ${
+                        latestDiagnostic.isHealthy
+                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                          : 'border-red-500/30 bg-red-500/10 text-red-300'
+                      }`}
+                    >
                       HTTP {latestDiagnostic.statusCode}
                     </span>
                   )}
@@ -419,47 +444,75 @@ export default function ApiDetailsPage() {
                 <span className="font-mono text-xs text-zinc-400">
                   {formatDateTime(latestDiagnostic.createdAt)}
                 </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActiveIncident({
-                      apiId,
-                      apiName,
-                      url: apiUrl,
-                      method: apiMethod,
-                      status: latestDiagnostic.status,
-                      statusCode: latestDiagnostic.statusCode,
-                      responseTime: currentMonitoring?.responseTime,
-                      createdAt: latestDiagnostic.createdAt,
-                      reason: latestDiagnostic.reason,
-                      suggestion: latestDiagnostic.suggestion,
-                    })
-                  }
-                  className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${accent.activeNav}`}
-                >
-                  Open 3-Part Incident Drawer
-                </button>
+                {!latestDiagnostic.isHealthy && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveIncident({
+                        apiId,
+                        apiName,
+                        url: apiUrl,
+                        method: apiMethod,
+                        status: latestDiagnostic.status,
+                        statusCode: latestDiagnostic.statusCode,
+                        responseTime: currentMonitoring?.responseTime,
+                        createdAt: latestDiagnostic.createdAt,
+                        reason: latestDiagnostic.reason,
+                        suggestion: latestDiagnostic.suggestion,
+                      })
+                    }
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${accent.activeNav}`}
+                  >
+                    Open 3-Part Incident Drawer
+                  </button>
+                )}
               </div>
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-4">
-                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-red-400">
-                  <AlertCircle className="h-3.5 w-3.5" />
-                  Reason
+              <div
+                className={`rounded-xl border p-4 ${
+                  latestDiagnostic.isHealthy
+                    ? 'border-emerald-500/20 bg-emerald-500/5'
+                    : 'border-red-500/20 bg-red-500/5'
+                }`}
+              >
+                <div
+                  className={`flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider ${
+                    latestDiagnostic.isHealthy ? 'text-emerald-400' : 'text-red-400'
+                  }`}
+                >
+                  {latestDiagnostic.isHealthy ? (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <AlertCircle className="h-3.5 w-3.5" />
+                  )}
+                  {latestDiagnostic.isHealthy ? 'Check Result' : 'Reason'}
                 </div>
                 <p className="mt-2 text-[15px] leading-relaxed whitespace-pre-wrap break-words text-zinc-200">
-                  {latestDiagnostic.reason || 'No failure reason recorded.'}
+                  {formatDiagnosticText(latestDiagnostic.reason) ||
+                    'No diagnostic reason recorded.'}
                 </p>
               </div>
 
-              <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
-                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-400">
+              <div
+                className={`rounded-xl border p-4 ${
+                  latestDiagnostic.isHealthy
+                    ? 'border-zinc-800 bg-zinc-950/50'
+                    : 'border-amber-500/20 bg-amber-500/5'
+                }`}
+              >
+                <div
+                  className={`flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider ${
+                    latestDiagnostic.isHealthy ? 'text-zinc-400' : 'text-amber-400'
+                  }`}
+                >
                   <Lightbulb className="h-3.5 w-3.5" />
                   Suggestion
                 </div>
                 <p className="mt-2 text-[15px] leading-relaxed whitespace-pre-wrap break-words text-zinc-200">
-                  {latestDiagnostic.suggestion || 'No remediation suggestion provided.'}
+                  {formatDiagnosticText(latestDiagnostic.suggestion) ||
+                    'No remediation suggestion provided.'}
                 </p>
               </div>
             </div>
@@ -696,7 +749,7 @@ export default function ApiDetailsPage() {
                             </td>
                             {isDevops && (
                               <td className={`max-w-xs truncate px-4 text-xs text-zinc-400 ${cellPy}`}>
-                                {row.reason || 'OK'}
+                                {formatDiagnosticText(row.reason) || 'OK'}
                               </td>
                             )}
                             <td className={`px-4 font-mono text-xs text-zinc-400 ${cellPy}`}>
@@ -711,9 +764,7 @@ export default function ApiDetailsPage() {
                             </td>
                             <td className={`px-4 text-right ${cellPy}`}>
                               <div className="inline-flex items-center gap-3">
-                                {(normalizeStatus(row.status) === 'DOWN' ||
-                                  (row.statusCode && Number(row.statusCode) >= 400) ||
-                                  row.reason) && (
+                                {isFailureEntry(row) && (
                                   <button
                                     type="button"
                                     onClick={(e) => {
@@ -763,22 +814,36 @@ export default function ApiDetailsPage() {
                               <td colSpan={isDevops ? 6 : 5} className="px-4 py-4">
                                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                                   <div className="dp-surface rounded-lg border p-4">
-                                    <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-red-400">
-                                      <AlertCircle className="h-3.5 w-3.5" />
-                                      Reason
+                                    <div
+                                      className={`flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider ${
+                                        isFailureEntry(row) ? 'text-red-400' : 'text-emerald-400'
+                                      }`}
+                                    >
+                                      {isFailureEntry(row) ? (
+                                        <AlertCircle className="h-3.5 w-3.5" />
+                                      ) : (
+                                        <CheckCircle2 className="h-3.5 w-3.5" />
+                                      )}
+                                      {isFailureEntry(row) ? 'Reason' : 'Check Result'}
                                     </div>
                                     <p className="mt-2 text-[15px] leading-relaxed whitespace-pre-wrap break-words text-zinc-200">
-                                      {row.reason || 'No failure reason recorded for this check.'}
+                                      {formatDiagnosticText(row.reason) ||
+                                        'No diagnostic reason recorded for this check.'}
                                     </p>
                                   </div>
 
                                   <div className="dp-surface rounded-lg border p-4">
-                                    <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-400">
+                                    <div
+                                      className={`flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider ${
+                                        isFailureEntry(row) ? 'text-amber-400' : 'text-zinc-400'
+                                      }`}
+                                    >
                                       <Lightbulb className="h-3.5 w-3.5" />
                                       Suggestion
                                     </div>
                                     <p className="mt-2 text-[15px] leading-relaxed whitespace-pre-wrap break-words text-zinc-200">
-                                      {row.suggestion || 'No remediation suggestion provided.'}
+                                      {formatDiagnosticText(row.suggestion) ||
+                                        'No remediation suggestion provided.'}
                                     </p>
                                   </div>
                                 </div>
