@@ -44,7 +44,9 @@ export default function ApiFormModal({ isOpen, mode = 'add', initialApi = null, 
         headersText: formatHeadersForInput(initialApi.headers),
         requestBody: initialApi.requestBody || '',
         expectedStatusCode:
-          initialApi.expectedStatusCode !== undefined && initialApi.expectedStatusCode !== null
+          initialApi.expectedStatusCode !== undefined &&
+          initialApi.expectedStatusCode !== null &&
+          Number(initialApi.expectedStatusCode) > 0
             ? String(initialApi.expectedStatusCode)
             : '',
       })
@@ -68,7 +70,9 @@ export default function ApiFormModal({ isOpen, mode = 'add', initialApi = null, 
       initialApi &&
       ((initialApi.headers && Object.keys(initialApi.headers).length > 0) ||
         initialApi.requestBody ||
-        (initialApi.expectedStatusCode !== undefined && initialApi.expectedStatusCode !== null))
+        (initialApi.expectedStatusCode !== undefined &&
+          initialApi.expectedStatusCode !== null &&
+          Number(initialApi.expectedStatusCode) > 0))
   )
 
   const handleSubmit = async (event) => {
@@ -76,11 +80,20 @@ export default function ApiFormModal({ isOpen, mode = 'add', initialApi = null, 
     setError('')
     setHeadersError('')
 
+    const rawExpectedStatus =
+      form.expectedStatusCode !== undefined && form.expectedStatusCode !== null
+        ? String(form.expectedStatusCode).trim()
+        : ''
+    const numericExpectedStatus = rawExpectedStatus === '' ? null : Number(rawExpectedStatus)
+    const isEmptyOrNonPositive =
+      rawExpectedStatus === '' ||
+      (!Number.isNaN(numericExpectedStatus) && numericExpectedStatus <= 0)
+
     const { payload: blackBoxPayload, error: validationError } = buildBlackBoxPayload({
       method: form.method,
       headersText: form.headersText,
       requestBody: form.requestBody,
-      expectedStatusCode: form.expectedStatusCode,
+      expectedStatusCode: isEmptyOrNonPositive ? '' : form.expectedStatusCode,
     })
 
     if (validationError) {
@@ -99,6 +112,7 @@ export default function ApiFormModal({ isOpen, mode = 'add', initialApi = null, 
       method: form.method,
       monitoringInterval: Number(form.monitoringInterval),
       ...blackBoxPayload,
+      expectedStatusCode: isEmptyOrNonPositive ? null : blackBoxPayload.expectedStatusCode,
     }
 
     try {

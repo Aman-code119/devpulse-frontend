@@ -93,7 +93,7 @@ export default function MonitoredApisTable({
       title={active ? 'Deactivate monitoring' : 'Activate monitoring'}
       className={
         cardButton
-          ? `flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1.5 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+          ? `flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
               active
                 ? 'border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
                 : 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
@@ -107,7 +107,11 @@ export default function MonitoredApisTable({
     >
       {cardButton ? (
         <>
-          {active ? <Pause className="h-3 w-3 shrink-0" /> : <Play className="h-3 w-3 shrink-0" />}
+          {active ? (
+            <Pause className="h-3.5 w-3.5 shrink-0" />
+          ) : (
+            <Play className="h-3.5 w-3.5 shrink-0" />
+          )}
           <span>{toggling ? 'Updating...' : active ? 'Deactivate' : 'Activate'}</span>
         </>
       ) : (
@@ -121,7 +125,7 @@ export default function MonitoredApisTable({
 
   const renderCardActionRow = (item, hasValidId, active, toggling) => (
     <div
-      className="dp-border mt-3.5 flex w-full items-center justify-between gap-1.5 border-t border-slate-800/80 pt-3.5"
+      className="dp-border mt-3 grid w-full grid-cols-2 gap-2 border-t border-slate-800/80 pt-3"
       onClick={(e) => e.stopPropagation()}
     >
       {renderStateToggle(item, hasValidId, active, toggling, true)}
@@ -134,9 +138,9 @@ export default function MonitoredApisTable({
           openDetails(item)
         }}
         title="Inspect Monitoring & Logs"
-        className={`flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-700/80 bg-slate-900/80 px-2 py-1.5 text-[11px] font-medium transition hover:border-emerald-500/40 hover:bg-slate-800 disabled:opacity-50 ${accent.text}`}
+        className={`flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-700/80 bg-slate-900/80 px-2.5 py-1.5 text-xs font-medium transition hover:border-emerald-500/40 hover:bg-slate-800 disabled:opacity-50 ${accent.text}`}
       >
-        <FileText className="h-3 w-3 shrink-0" />
+        <FileText className="h-3.5 w-3.5 shrink-0" />
         <span>Logs</span>
       </button>
 
@@ -148,9 +152,9 @@ export default function MonitoredApisTable({
             onEdit(item)
           }}
           title="Edit API"
-          className="flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-700/80 bg-slate-900/80 px-2 py-1.5 text-[11px] font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800"
+          className="flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-700/80 bg-slate-900/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800"
         >
-          <Edit2 className="h-3 w-3 shrink-0" />
+          <Edit2 className="h-3.5 w-3.5 shrink-0" />
           <span>Edit</span>
         </button>
       )}
@@ -163,9 +167,9 @@ export default function MonitoredApisTable({
             onDelete(item)
           }}
           title="Delete API"
-          className="flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-rose-500/25 bg-rose-500/10 px-2 py-1.5 text-[11px] font-medium text-rose-300 transition hover:border-rose-500/50 hover:bg-rose-500/20"
+          className="flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-300 transition hover:border-rose-500/50 hover:bg-rose-500/20"
         >
-          <Trash2 className="h-3 w-3 shrink-0" />
+          <Trash2 className="h-3.5 w-3.5 shrink-0" />
           <span>Delete</span>
         </button>
       )}
@@ -252,8 +256,8 @@ export default function MonitoredApisTable({
           </p>
         </div>
       ) : showCardLayout ? (
-        /* Unified Card Grid Layout */
-        <div className={`grid w-full grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 ${forceCardGrid ? '' : 'p-5'}`}>
+        /* Unified Compact 3-Column Card Grid Layout */
+        <div className={`grid w-full grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 ${forceCardGrid ? '' : 'p-4'}`}>
           {displayedApis.map((item, idx) => {
             const apiId = getApiId(item)
             const hasValidId = apiId !== null && apiId !== undefined
@@ -265,9 +269,9 @@ export default function MonitoredApisTable({
               <div
                 key={hasValidId ? apiId : idx}
                 onClick={() => openDetails(item)}
-                className={`${cardSurfaceClass} box-border flex w-full cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-5 transition duration-200 hover:-translate-y-0.5 hover:border-slate-600/80`}
+                className={`${cardSurfaceClass} box-border flex w-full cursor-pointer flex-col justify-between overflow-hidden rounded-xl p-4 transition duration-200 hover:-translate-y-0.5 hover:border-slate-600/80`}
               >
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {/* Top Row: Live Status + Active/Paused + Method + Interval */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -300,8 +304,8 @@ export default function MonitoredApisTable({
                   </div>
 
                   {/* Middle: API Name + Clickable Truncated URL + Black-Box Badges */}
-                  <div className="space-y-1.5">
-                    <h3 className="truncate text-base font-semibold text-slate-100">
+                  <div className="space-y-1">
+                    <h3 className="truncate text-[15px] font-semibold text-slate-100">
                       {item.apiName || 'Unnamed API'}
                     </h3>
 
@@ -325,7 +329,7 @@ export default function MonitoredApisTable({
                   </div>
                 </div>
 
-                {/* Bottom Action Bar (All 4 Buttons in One Row) */}
+                {/* Bottom Action Bar (2x2 Non-Truncating Grid) */}
                 {renderCardActionRow(item, hasValidId, active, toggling)}
               </div>
             )
