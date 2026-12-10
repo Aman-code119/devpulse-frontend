@@ -42,6 +42,10 @@ export default function LoginPage() {
       }
 
       setForm({ email: '', password: '' })
+      if (result.mustChangePassword) {
+        navigate('/force-change-password', { replace: true })
+        return
+      }
       navigate(getDashboardPathByRole(result.role), { replace: true })
     } catch (err) {
       setError(extractErrorMessage(err, 'Invalid email or password.'))

@@ -7,6 +7,7 @@ import BackButton from '../components/BackButton'
 import ConfirmDialog from '../components/ConfirmDialog'
 import FormAlert from '../components/FormAlert'
 import MonitoredApisTable from '../components/MonitoredApisTable'
+import { useAuth } from '../context/AuthContext'
 import { useUiPreferences } from '../context/UiPreferencesContext'
 import { useApiStatusToggle } from '../hooks/useApiStatusToggle'
 import { useAutoRefresh } from '../hooks/useAutoRefresh'
@@ -22,7 +23,9 @@ import { extractErrorMessage } from '../utils/auth'
 const METHODS = ['ALL', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 
 export default function MonitoringApisPage() {
+  const { role } = useAuth()
   const { accent, cardSurfaceClass } = useUiPreferences()
+  const isAdmin = role === 'ADMIN'
 
   const [apis, setApis] = useState([])
   const [loading, setLoading] = useState(true)
@@ -112,20 +115,19 @@ export default function MonitoringApisPage() {
 
   return (
     <AppLayout
-      title="Monitoring APIs"
-      subtitle="Manage monitored HTTP endpoints, schedules, and active checks"
+      title={isAdmin ? 'My Monitored APIs' : 'Monitoring APIs'}
       actions={
         <>
           <div className="flex flex-wrap items-center gap-2.5">
-            <BackButton />
+            <BackButton fallbackTo={isAdmin ? '/admin/dashboard' : '/user/dashboard'} />
             <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by name or URL..."
-                className={`w-full sm:w-64 rounded-lg border border-zinc-800 bg-zinc-900 py-1.5 pr-3 pl-9 text-xs text-zinc-100 placeholder-zinc-500 transition focus:ring-2 focus:outline-none ${accent.focusBorder} ${accent.focusRing}`}
+                className={`w-full rounded-lg border border-slate-700 bg-slate-900/90 py-1.5 pr-3 pl-9 text-xs text-slate-100 placeholder:text-slate-400 transition focus:ring-2 focus:outline-none sm:w-64 ${accent.focusBorder} ${accent.focusRing}`}
               />
             </div>
 
@@ -133,7 +135,7 @@ export default function MonitoringApisPage() {
               value={methodFilter}
               onChange={(e) => setMethodFilter(e.target.value)}
               aria-label="Filter by HTTP method"
-              className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-200 focus:outline-none"
+              className="rounded-lg border border-slate-700 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-200 focus:outline-none"
             >
               {METHODS.map((m) => (
                 <option key={m} value={m}>
@@ -146,11 +148,11 @@ export default function MonitoringApisPage() {
               value={activeFilter}
               onChange={(e) => setActiveFilter(e.target.value)}
               aria-label="Filter by active status"
-              className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-200 focus:outline-none"
+              className="rounded-lg border border-slate-700 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-200 focus:outline-none"
             >
               <option value="ALL">All States</option>
               <option value="ACTIVE">Active</option>
-              <option value="INACTIVE">Inactive</option>
+              <option value="INACTIVE">Paused</option>
             </select>
           </div>
 
@@ -159,7 +161,7 @@ export default function MonitoringApisPage() {
               type="button"
               onClick={fetchApis}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-800 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800 disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               Refresh
@@ -180,43 +182,42 @@ export default function MonitoringApisPage() {
         <FormAlert type="error" message={error} onDismiss={() => setError('')} />
         <FormAlert type="success" message={successMsg} onDismiss={() => setSuccessMsg('')} />
 
-        <div className={`${cardSurfaceClass} overflow-hidden rounded-xl`}>
-          {loading && apis.length === 0 ? (
-            <div className="p-10 text-center text-sm text-zinc-400">
-              Loading monitored APIs...
-            </div>
-          ) : filteredApis.length === 0 ? (
-            <div className="p-10 text-center">
-              <Globe className="mx-auto h-8 w-8 text-zinc-600" />
-              <p className="mt-3 text-sm font-medium text-zinc-300">
-                {apis.length === 0 ? 'No monitored APIs found' : 'No matching APIs found'}
-              </p>
-              <p className="mt-1 text-xs text-zinc-500">
-                {apis.length === 0
-                  ? 'Add your first endpoint to start monitoring availability and latency.'
-                  : 'Try adjusting your search query or filters.'}
-              </p>
-              {apis.length === 0 && (
-                <button
-                  type="button"
-                  onClick={() => setModalState({ open: true, mode: 'add', api: null })}
-                  className={`mt-4 inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium text-white ${accent.bg} ${accent.bgHover}`}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add API
-                </button>
-              )}
-            </div>
-          ) : (
-            <MonitoredApisTable
-              apis={filteredApis}
-              togglingId={togglingId}
-              onToggleStatus={toggleStatus}
-              onEdit={(item) => setModalState({ open: true, mode: 'edit', api: item })}
-              onDelete={(item) => setDeleteTarget(item)}
-            />
-          )}
-        </div>
+        {loading && apis.length === 0 ? (
+          <div className={`${cardSurfaceClass} rounded-xl p-10 text-center text-sm text-zinc-400`}>
+            Loading monitored APIs...
+          </div>
+        ) : filteredApis.length === 0 ? (
+          <div className={`${cardSurfaceClass} rounded-xl p-10 text-center`}>
+            <Globe className="mx-auto h-8 w-8 text-zinc-600" />
+            <p className="mt-3 text-sm font-medium text-zinc-300">
+              {apis.length === 0 ? 'No monitored APIs found' : 'No matching APIs found'}
+            </p>
+            <p className="mt-1 text-xs text-zinc-500">
+              {apis.length === 0
+                ? 'Add your first endpoint to start monitoring availability and latency.'
+                : 'Try adjusting your search query or filters.'}
+            </p>
+            {apis.length === 0 && (
+              <button
+                type="button"
+                onClick={() => setModalState({ open: true, mode: 'add', api: null })}
+                className={`mt-4 inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium text-white ${accent.bg} ${accent.bgHover}`}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add API
+              </button>
+            )}
+          </div>
+        ) : (
+          <MonitoredApisTable
+            apis={filteredApis}
+            togglingId={togglingId}
+            onToggleStatus={toggleStatus}
+            onEdit={(item) => setModalState({ open: true, mode: 'edit', api: item })}
+            onDelete={(item) => setDeleteTarget(item)}
+            forceCardGrid
+          />
+        )}
       </div>
 
       <ApiFormModal

@@ -92,7 +92,7 @@ export default function ProfilePage() {
 
     setSavingPw(true)
     try {
-      const response = await api.patch('/Create/change-password', {
+      const response = await api.post('/Create/change-password', {
         currentPassword: pwForm.currentPassword,
         newPassword: pwForm.newPassword,
         confirmPassword: pwForm.confirmPassword,

@@ -2,8 +2,12 @@ import {
   AlertTriangle,
   ArrowUpRight,
   CheckCircle2,
+  Clock,
   Edit2,
   ExternalLink,
+  FileText,
+  Pause,
+  Play,
   Trash2,
 } from 'lucide-react'
 import { useMemo } from 'react'
@@ -17,6 +21,36 @@ function isApiFailingOrInactive(item) {
   return getApiHealthStatus(item) === 'DOWN'
 }
 
+function renderBlackBoxBadges(item) {
+  const hasHeaders =
+    item?.headers && typeof item.headers === 'object' && Object.keys(item.headers).length > 0
+  const hasBody = typeof item?.requestBody === 'string' && item.requestBody.trim().length > 0
+  const hasExpectedStatus =
+    item?.expectedStatusCode !== undefined && item?.expectedStatusCode !== null
+
+  if (!hasHeaders && !hasBody && !hasExpectedStatus) return null
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+      {hasHeaders && (
+        <span className="rounded border border-cyan-500/25 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-cyan-300">
+          Headers
+        </span>
+      )}
+      {hasBody && (
+        <span className="rounded border border-violet-500/25 bg-violet-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-violet-300">
+          Body
+        </span>
+      )}
+      {hasExpectedStatus && (
+        <span className="rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-amber-300">
+          Expect {item.expectedStatusCode}
+        </span>
+      )}
+    </div>
+  )
+}
+
 export default function MonitoredApisTable({
   apis,
   togglingId = null,
@@ -24,13 +58,15 @@ export default function MonitoredApisTable({
   onEdit,
   onDelete,
   showInspectText = false,
+  forceCardGrid = false,
 }) {
   const navigate = useNavigate()
   const { preferences, accent, isCompact, cardSurfaceClass, setWorkspaceMode } = useUiPreferences()
 
   const mode = preferences.workspaceMode || 'executive'
-  const isDevops = mode === 'devops'
-  const isWarRoom = mode === 'warroom'
+  const isDevops = !forceCardGrid && mode === 'devops'
+  const isWarRoom = !forceCardGrid && mode === 'warroom'
+  const showCardLayout = forceCardGrid || mode === 'executive'
   const cellPy = isDevops ? 'py-1.5' : isCompact ? 'py-2.5' : 'py-3.5'
 
   const displayedApis = useMemo(() => {
@@ -44,7 +80,7 @@ export default function MonitoredApisTable({
     navigate(`/user/apis/${apiId}`, { state: { api: item } })
   }
 
-  const renderStateToggle = (item, apiId, hasValidId, active, toggling) => (
+  const renderStateToggle = (item, hasValidId, active, toggling, cardButton = false) => (
     <button
       type="button"
       role="switch"
@@ -54,15 +90,86 @@ export default function MonitoredApisTable({
         e.stopPropagation()
         onToggleStatus?.(item)
       }}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
-        active
-          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
-          : 'border-zinc-700 bg-zinc-800 text-zinc-400 hover:bg-zinc-700/70'
-      }`}
+      title={active ? 'Deactivate monitoring' : 'Activate monitoring'}
+      className={
+        cardButton
+          ? `flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1.5 text-[11px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              active
+                ? 'border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                : 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+            }`
+          : `inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              active
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                : 'border-zinc-700 bg-zinc-800 text-zinc-400 hover:bg-zinc-700/70'
+            }`
+      }
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-emerald-400' : 'bg-zinc-500'}`} />
-      {toggling ? 'Updating...' : active ? 'Active' : 'Inactive'}
+      {cardButton ? (
+        <>
+          {active ? <Pause className="h-3 w-3 shrink-0" /> : <Play className="h-3 w-3 shrink-0" />}
+          <span>{toggling ? 'Updating...' : active ? 'Deactivate' : 'Activate'}</span>
+        </>
+      ) : (
+        <>
+          <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-emerald-400' : 'bg-zinc-500'}`} />
+          <span>{toggling ? 'Updating...' : active ? 'Active' : 'Inactive'}</span>
+        </>
+      )}
     </button>
+  )
+
+  const renderCardActionRow = (item, hasValidId, active, toggling) => (
+    <div
+      className="dp-border mt-3.5 flex w-full items-center justify-between gap-1.5 border-t border-slate-800/80 pt-3.5"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {renderStateToggle(item, hasValidId, active, toggling, true)}
+
+      <button
+        type="button"
+        disabled={!hasValidId}
+        onClick={(e) => {
+          e.stopPropagation()
+          openDetails(item)
+        }}
+        title="Inspect Monitoring & Logs"
+        className={`flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-700/80 bg-slate-900/80 px-2 py-1.5 text-[11px] font-medium transition hover:border-emerald-500/40 hover:bg-slate-800 disabled:opacity-50 ${accent.text}`}
+      >
+        <FileText className="h-3 w-3 shrink-0" />
+        <span>Logs</span>
+      </button>
+
+      {onEdit && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            onEdit(item)
+          }}
+          title="Edit API"
+          className="flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-700/80 bg-slate-900/80 px-2 py-1.5 text-[11px] font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800"
+        >
+          <Edit2 className="h-3 w-3 shrink-0" />
+          <span>Edit</span>
+        </button>
+      )}
+
+      {onDelete && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            onDelete(item)
+          }}
+          title="Delete API"
+          className="flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-rose-500/25 bg-rose-500/10 px-2 py-1.5 text-[11px] font-medium text-rose-300 transition hover:border-rose-500/50 hover:bg-rose-500/20"
+        >
+          <Trash2 className="h-3 w-3 shrink-0" />
+          <span>Delete</span>
+        </button>
+      )}
+    </div>
   )
 
   const renderActions = (item, hasValidId) => (
@@ -70,12 +177,13 @@ export default function MonitoredApisTable({
       <button
         type="button"
         disabled={!hasValidId}
-        onClick={() => openDetails(item)}
+        onClick={(e) => {
+          e.stopPropagation()
+          openDetails(item)
+        }}
         title="Inspect Monitoring & Logs"
         className={`inline-flex items-center gap-1 rounded-lg p-1.5 text-xs font-medium transition hover:bg-zinc-800 disabled:opacity-50 ${
-          showInspectText
-            ? `${accent.text} ${accent.textHover} px-2`
-            : 'text-zinc-400 hover:text-zinc-100'
+          showInspectText ? `${accent.text} ${accent.textHover} px-2` : 'text-zinc-400 hover:text-zinc-100'
         }`}
       >
         {showInspectText && <span>Inspect</span>}
@@ -85,7 +193,10 @@ export default function MonitoredApisTable({
       {onEdit && (
         <button
           type="button"
-          onClick={() => onEdit(item)}
+          onClick={(e) => {
+            e.stopPropagation()
+            onEdit(item)
+          }}
           title="Edit API"
           className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
         >
@@ -96,7 +207,10 @@ export default function MonitoredApisTable({
       {onDelete && (
         <button
           type="button"
-          onClick={() => onDelete(item)}
+          onClick={(e) => {
+            e.stopPropagation()
+            onDelete(item)
+          }}
           title="Delete API"
           className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-red-500/10 hover:text-red-400"
         >
@@ -137,9 +251,9 @@ export default function MonitoredApisTable({
             No failing or inactive endpoints to display in Incident War-Room mode.
           </p>
         </div>
-      ) : mode === 'executive' ? (
-        /* Executive View: Spacious Endpoint Cards */
-        <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2 xl:grid-cols-3">
+      ) : showCardLayout ? (
+        /* Unified Card Grid Layout */
+        <div className={`grid w-full grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 ${forceCardGrid ? '' : 'p-5'}`}>
           {displayedApis.map((item, idx) => {
             const apiId = getApiId(item)
             const hasValidId = apiId !== null && apiId !== undefined
@@ -151,52 +265,68 @@ export default function MonitoredApisTable({
               <div
                 key={hasValidId ? apiId : idx}
                 onClick={() => openDetails(item)}
-                className={`${cardSurfaceClass} flex cursor-pointer flex-col justify-between rounded-xl p-6`}
+                className={`${cardSurfaceClass} box-border flex w-full cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-5 transition duration-200 hover:-translate-y-0.5 hover:border-slate-600/80`}
               >
                 <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <MethodBadge method={item.method} />
-                        <HealthBadge status={currentHealth} />
-                      </div>
-                      <h3 className="truncate pt-1 text-base font-semibold text-zinc-100">
-                        {item.apiName || 'Unnamed API'}
-                      </h3>
+                  {/* Top Row: Live Status + Active/Paused + Method + Interval */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <HealthBadge status={currentHealth} />
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                          active
+                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                            : 'border-slate-600/60 bg-slate-800/80 text-slate-300'
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            active ? 'bg-emerald-400' : 'bg-slate-400'
+                          }`}
+                        />
+                        {active ? 'ACTIVE' : 'PAUSED'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <MethodBadge method={item.method} />
+                      <span className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-slate-900/90 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-300">
+                        <Clock className="h-3 w-3 text-slate-400" />
+                        {item.monitoringInterval !== undefined && item.monitoringInterval !== null
+                          ? `${item.monitoringInterval}s`
+                          : '—'}
+                      </span>
                     </div>
                   </div>
 
-                  {item.url ? (
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      title={item.url}
-                      className={`inline-flex max-w-full items-center gap-1 font-mono text-xs text-zinc-400 hover:underline ${accent.textHover}`}
-                    >
-                      <span className="truncate">{item.url}</span>
-                      <ArrowUpRight className="h-3 w-3 shrink-0 opacity-70" />
-                    </a>
-                  ) : (
-                    <span className="block font-mono text-xs text-zinc-500">—</span>
-                  )}
+                  {/* Middle: API Name + Clickable Truncated URL + Black-Box Badges */}
+                  <div className="space-y-1.5">
+                    <h3 className="truncate text-base font-semibold text-slate-100">
+                      {item.apiName || 'Unnamed API'}
+                    </h3>
+
+                    {item.url ? (
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        title={item.url}
+                        className={`inline-flex max-w-full items-center gap-1 font-mono text-xs text-slate-300 hover:underline ${accent.textHover}`}
+                      >
+                        <span className="truncate">{item.url}</span>
+                        <ArrowUpRight className="h-3 w-3 shrink-0 opacity-70" />
+                      </a>
+                    ) : (
+                      <span className="block font-mono text-xs text-slate-500">—</span>
+                    )}
+
+                    {renderBlackBoxBadges(item)}
+                  </div>
                 </div>
 
-                <div
-                  className="dp-border mt-5 flex items-center justify-between gap-2 border-t pt-4"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="flex items-center gap-2.5">
-                    {renderStateToggle(item, apiId, hasValidId, active, toggling)}
-                    <span className="font-mono text-xs text-zinc-400">
-                      {item.monitoringInterval !== undefined && item.monitoringInterval !== null
-                        ? `${item.monitoringInterval}s`
-                        : '—'}
-                    </span>
-                  </div>
-                  {renderActions(item, hasValidId)}
-                </div>
+                {/* Bottom Action Bar (All 4 Buttons in One Row) */}
+                {renderCardActionRow(item, hasValidId, active, toggling)}
               </div>
             )
           })}
@@ -230,18 +360,21 @@ export default function MonitoredApisTable({
                     className="cursor-pointer transition hover:bg-zinc-800/40"
                   >
                     <td className={`px-4 ${cellPy}`}>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            openDetails(item)
-                          }}
-                          className={`text-left font-medium text-zinc-100 transition hover:underline ${accent.textHover}`}
-                        >
-                          {item.apiName || 'Unnamed API'}
-                        </button>
-                        <HealthBadge status={currentHealth} />
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              openDetails(item)
+                            }}
+                            className={`text-left font-medium text-zinc-100 transition hover:underline ${accent.textHover}`}
+                          >
+                            {item.apiName || 'Unnamed API'}
+                          </button>
+                          <HealthBadge status={currentHealth} />
+                        </div>
+                        {renderBlackBoxBadges(item)}
                       </div>
                     </td>
 
@@ -274,11 +407,11 @@ export default function MonitoredApisTable({
                     </td>
 
                     <td className={`px-4 ${cellPy}`} onClick={(e) => e.stopPropagation()}>
-                      {renderStateToggle(item, apiId, hasValidId, active, toggling)}
+                      {renderStateToggle(item, hasValidId, active, toggling, false)}
                     </td>
 
                     <td className={`px-4 text-right ${cellPy}`} onClick={(e) => e.stopPropagation()}>
-                      {renderActions(item, hasValidId)}
+                      {renderActions(item, hasValidId, false)}
                     </td>
                   </tr>
                 )

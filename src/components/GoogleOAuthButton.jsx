@@ -1,13 +1,17 @@
-// // const GOOGLE_OAUTH_URL = 'http://localhost:8081/oauth2/authorization/google'
-// const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
-// window.location.href = `${API_BASE_URL}/oauth2/authorization/google`
+function resolveOAuthBaseUrl() {
+  const configured = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '')
+  if (configured) return configured
+  if (
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+    window.location.port !== '8081'
+  ) {
+    return 'http://localhost:8081'
+  }
+  return ''
+}
 
-// export default function GoogleOAuthButton({ compact = false }) {
-//   const handleGoogleLogin = () => {
-//     window.location.href = GOOGLE_OAUTH_URL
-//   }
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
-const GOOGLE_OAUTH_URL = `${API_BASE_URL}/oauth2/authorization/google`
+const GOOGLE_OAUTH_URL = `${resolveOAuthBaseUrl()}/oauth2/authorization/google`
 
 export default function GoogleOAuthButton({ compact = false }) {
   const handleGoogleLogin = () => {

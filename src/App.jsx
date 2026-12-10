@@ -9,6 +9,7 @@ import AdminUserDetailPage from './pages/AdminUserDetailPage'
 import AdminUsersPage from './pages/AdminUsersPage'
 import AlertsPage from './pages/AlertsPage'
 import ApiDetailsPage from './pages/ApiDetailsPage'
+import ForceChangePasswordPage from './pages/ForceChangePasswordPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
@@ -136,6 +137,14 @@ export default function App() {
             />
 
             {/* Common Protected Profile & Alias Routes */}
+            <Route
+              path="/force-change-password"
+              element={
+                <ProtectedRoute allowedRoles={['USER', 'ADMIN']} allowWhenMustChangePassword>
+                  <ForceChangePasswordPage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/dashboard"
               element={

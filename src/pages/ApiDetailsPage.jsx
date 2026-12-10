@@ -8,6 +8,8 @@ import {
   Layers,
   Lightbulb,
   List,
+  Pause,
+  Play,
   RefreshCw,
   Search,
 } from 'lucide-react'
@@ -20,6 +22,7 @@ import FormAlert from '../components/FormAlert'
 import IncidentDrawer from '../components/IncidentDrawer'
 import { HealthBadge, MethodBadge } from '../components/StatusBadge'
 import { useUiPreferences } from '../context/UiPreferencesContext'
+import { useApiStatusToggle } from '../hooks/useApiStatusToggle'
 import { useAutoRefresh } from '../hooks/useAutoRefresh'
 import {
   deriveMonitorHealthStatus,
@@ -29,6 +32,7 @@ import {
   formatResponseTime,
   getApiHealthStatus,
   getApiId,
+  isApiActive,
   isFailureEntry,
   unwrapPayload,
 } from '../utils/apiHelpers'
@@ -58,6 +62,7 @@ export default function ApiDetailsPage() {
   const [logs, setLogs] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [statusMessage, setStatusMessage] = useState('')
 
   // Client-side log filters & view mode
   const [viewMode, setViewMode] = useState('GROUPED')
@@ -120,6 +125,18 @@ export default function ApiDetailsPage() {
   }, [fetchDetails])
 
   useAutoRefresh(fetchDetails)
+
+  const { togglingId, toggleStatus } = useApiStatusToggle({
+    onSuccess: async (msg) => {
+      setError('')
+      setStatusMessage(msg)
+      await fetchDetails()
+    },
+    onError: (msg) => {
+      setStatusMessage('')
+      setError(msg)
+    },
+  })
 
   // Latest diagnostic insight (prioritize genuine failures; show healthy check info cleanly when UP)
   const latestDiagnostic = useMemo(() => {
@@ -329,6 +346,10 @@ export default function ApiDetailsPage() {
   const apiCurrentStatus = resolvedApiMeta?.currentStatus
     ? getApiHealthStatus(resolvedApiMeta)
     : deriveMonitorHealthStatus(currentMonitoring)
+  const targetApiMeta = resolvedApiMeta || passedApi || { Id: apiId, isActive: true }
+  const isCurrentApiActive = isApiActive(targetApiMeta)
+  const isTogglingStatus =
+    togglingId !== null && String(togglingId) === String(getApiId(targetApiMeta) ?? apiId)
   const cellPy = isDevops ? 'py-1.5' : isCompact ? 'py-2.5' : 'py-4'
   const cardPad = mode === 'executive' ? 'p-6' : isDevops ? 'p-4' : 'p-5'
 
@@ -340,20 +361,49 @@ export default function ApiDetailsPage() {
         <>
           <BackButton fallbackTo="/user/apis" label="Back" />
 
-          <button
-            type="button"
-            onClick={fetchDetails}
-            disabled={loading}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition disabled:opacity-60 ${accent.bg} ${accent.bgHover} ${accent.shadow}`}
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh Live Status
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={isTogglingStatus}
+              onClick={() => toggleStatus(targetApiMeta)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                isCurrentApiActive
+                  ? 'border-amber-500/35 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                  : 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+              }`}
+            >
+              {isCurrentApiActive ? (
+                <Pause className="h-3.5 w-3.5" />
+              ) : (
+                <Play className="h-3.5 w-3.5" />
+              )}
+              {isTogglingStatus
+                ? 'Updating...'
+                : isCurrentApiActive
+                  ? 'Deactivate'
+                  : 'Activate'}
+            </button>
+
+            <button
+              type="button"
+              onClick={fetchDetails}
+              disabled={loading}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition disabled:opacity-60 ${accent.bg} ${accent.bgHover} ${accent.shadow}`}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Refresh Live Status
+            </button>
+          </div>
         </>
       }
     >
       <div className="space-y-6">
         <FormAlert type="error" message={error} onDismiss={() => setError('')} />
+        <FormAlert
+          type="success"
+          message={statusMessage}
+          onDismiss={() => setStatusMessage('')}
+        />
 
         {/* Live Current Monitoring Status Card */}
         <section className={`${cardSurfaceClass} rounded-xl ${cardPad}`}>
@@ -495,22 +545,12 @@ export default function ApiDetailsPage() {
                 </p>
               </div>
 
-              <div
-                className={`rounded-xl border p-4 ${
-                  latestDiagnostic.isHealthy
-                    ? 'border-zinc-800 bg-zinc-950/50'
-                    : 'border-amber-500/20 bg-amber-500/5'
-                }`}
-              >
-                <div
-                  className={`flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider ${
-                    latestDiagnostic.isHealthy ? 'text-zinc-400' : 'text-amber-400'
-                  }`}
-                >
-                  <Lightbulb className="h-3.5 w-3.5" />
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/[0.07] p-4 shadow-[0_0_20px_-6px_rgba(245,158,11,0.25)]">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-400">
+                  <Lightbulb className="h-3.5 w-3.5 text-amber-400" />
                   Suggestion
                 </div>
-                <p className="mt-2 text-[15px] leading-relaxed whitespace-pre-wrap break-words text-zinc-200">
+                <p className="mt-2 text-[15px] leading-relaxed whitespace-pre-wrap break-words text-slate-100">
                   {formatDiagnosticText(latestDiagnostic.suggestion) ||
                     'No remediation suggestion provided.'}
                 </p>

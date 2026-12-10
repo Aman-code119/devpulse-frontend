@@ -103,7 +103,7 @@ Use ONLY the endpoints listed below and the exact request/response DTO fields de
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RequestMonitoringApiDTO"
+                "$ref": "#/components/schemas/MonitoringApiRequestDTO"
               }
             }
           },
@@ -294,6 +294,36 @@ Use ONLY the endpoints listed below and the exact request/response DTO fields de
         }
       }
     },
+    "/Create/change-password": {
+      "post": {
+        "tags": [
+          "user-controller"
+        ],
+        "operationId": "changePassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/changePasswordRequestDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/checklog/user/updateApi/{apiId}": {
       "patch": {
         "tags": [
@@ -429,36 +459,6 @@ Use ONLY the endpoints listed below and the exact request/response DTO fields de
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UpdateUserProfilerequestDTO"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/Create/change-password": {
-      "patch": {
-        "tags": [
-          "user-controller"
-        ],
-        "operationId": "changePassword",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/changePasswordRequestDTO"
               }
             }
           },
@@ -789,6 +789,19 @@ Use ONLY the endpoints listed below and the exact request/response DTO fields de
               "PATCH",
               "DELETE"
             ]
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "requestBody": {
+            "type": "string"
+          },
+          "expectedStatusCode": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -842,10 +855,13 @@ Use ONLY the endpoints listed below and the exact request/response DTO fields de
           "checksRemaining": {
             "type": "integer",
             "format": "int32"
+          },
+          "responseBody": {
+            "type": "string"
           }
         }
       },
-      "RequestMonitoringApiDTO": {
+      "MonitoringApiRequestDTO": {
         "type": "object",
         "properties": {
           "apiName": {
@@ -869,6 +885,21 @@ Use ONLY the endpoints listed below and the exact request/response DTO fields de
           "monitoringInterval": {
             "type": "integer",
             "format": "int32"
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "requestBody": {
+            "type": "string"
+          },
+          "expectedStatusCode": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 599,
+            "minimum": 100
           }
         },
         "required": [
@@ -972,6 +1003,9 @@ Use ONLY the endpoints listed below and the exact request/response DTO fields de
           },
           "refreshToken": {
             "type": "string"
+          },
+          "mustChangePassword": {
+            "type": "boolean"
           }
         }
       },
@@ -992,6 +1026,38 @@ Use ONLY the endpoints listed below and the exact request/response DTO fields de
           "email",
           "password"
         ]
+      },
+      "changePasswordRequestDTO": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string"
+          },
+          "confirmPassword": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponseString": {
+        "type": "object",
+        "properties": {
+          "sucess": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "string"
+          },
+          "timeStamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       },
       "ApiUpdateDTO": {
         "type": "object",
@@ -1025,20 +1091,6 @@ Use ONLY the endpoints listed below and the exact request/response DTO fields de
             "type": "string"
           },
           "profileImageUrl": {
-            "type": "string"
-          }
-        }
-      },
-      "changePasswordRequestDTO": {
-        "type": "object",
-        "properties": {
-          "currentPassword": {
-            "type": "string"
-          },
-          "newPassword": {
-            "type": "string"
-          },
-          "confirmPassword": {
             "type": "string"
           }
         }
@@ -1101,6 +1153,19 @@ Use ONLY the endpoints listed below and the exact request/response DTO fields de
               "DOWN",
               "UNKNOWN"
             ]
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "requestBody": {
+            "type": "string"
+          },
+          "expectedStatusCode": {
+            "type": "integer",
+            "format": "int32"
           },
           "id": {
             "type": "integer",

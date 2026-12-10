@@ -1,13 +1,14 @@
 import {
   ArrowRight,
   Bell,
-  Command,
   FlaskConical,
   Globe,
   Grid,
   LayoutDashboard,
+  Palette,
   Search,
   SlidersHorizontal,
+  Sparkles,
   UserCircle,
   Users,
   X,
@@ -16,8 +17,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import {
-  SURFACE_FINISHES,
-  WORKSPACE_MODES,
+  AMBIENT_GLOW_LEVELS,
+  COLOR_THEMES,
   useUiPreferences,
 } from '../context/UiPreferencesContext'
 
@@ -29,8 +30,8 @@ export default function CommandPalette() {
     accent,
     isCommandPaletteOpen,
     closeCommandPalette,
-    setWorkspaceMode,
-    setBackgroundSurface,
+    setColorTheme,
+    setAmbientGlow,
     toggleGridBackground,
     openCustomizer,
   } = useUiPreferences()
@@ -64,22 +65,22 @@ export default function CommandPalette() {
             { id: 'nav-profile', group: 'Navigate', label: 'Profile', icon: UserCircle, run: () => navigate('/profile') },
           ]
 
-    const modeCommands = Object.entries(WORKSPACE_MODES).map(([key, mode]) => ({
-      id: `mode-${key}`,
-      group: 'Workspace Mode',
-      label: `Switch to ${mode.label}`,
-      active: preferences.workspaceMode === key,
-      icon: Command,
-      run: () => setWorkspaceMode(key),
+    const themeCommands = Object.values(COLOR_THEMES).map((theme) => ({
+      id: `theme-${theme.id}`,
+      group: 'Color Theme',
+      label: `Theme: ${theme.label}`,
+      active: preferences.colorTheme === theme.id,
+      icon: Palette,
+      run: () => setColorTheme(theme.id),
     }))
 
-    const surfaceCommands = Object.entries(SURFACE_FINISHES).map(([key, surface]) => ({
-      id: `surface-${key}`,
-      group: 'Surface Finish',
-      label: `Surface: ${surface.label}`,
-      active: preferences.backgroundSurface === key,
-      icon: SlidersHorizontal,
-      run: () => setBackgroundSurface(key),
+    const glowCommands = Object.values(AMBIENT_GLOW_LEVELS).map((glow) => ({
+      id: `glow-${glow.id}`,
+      group: 'Ambient Glow',
+      label: `Glow: ${glow.label}`,
+      active: preferences.ambientGlow === glow.id,
+      icon: Sparkles,
+      run: () => setAmbientGlow(glow.id),
     }))
 
     const utilCommands = [
@@ -93,21 +94,21 @@ export default function CommandPalette() {
       {
         id: 'open-customizer',
         group: 'Workspace',
-        label: 'Open Workspace Customizer Drawer',
+        label: 'Open Customize UI Drawer',
         icon: SlidersHorizontal,
         run: openCustomizer,
       },
     ]
 
-    return [...navCommands, ...modeCommands, ...surfaceCommands, ...utilCommands]
+    return [...navCommands, ...themeCommands, ...glowCommands, ...utilCommands]
   }, [
     role,
     navigate,
-    preferences.workspaceMode,
-    preferences.backgroundSurface,
+    preferences.colorTheme,
+    preferences.ambientGlow,
     preferences.showGridBackground,
-    setWorkspaceMode,
-    setBackgroundSurface,
+    setColorTheme,
+    setAmbientGlow,
     toggleGridBackground,
     openCustomizer,
   ])
@@ -156,7 +157,7 @@ export default function CommandPalette() {
                 execute(filtered[0])
               }
             }}
-            placeholder="Jump to page, switch workspace mode, change surface..."
+            placeholder="Jump to page or switch theme..."
             className="w-full bg-transparent text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none"
           />
           <button

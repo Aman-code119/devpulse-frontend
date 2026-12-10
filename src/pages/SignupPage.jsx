@@ -133,6 +133,11 @@ export default function SignupPage() {
       setForm({ name: '', email: '', password: '' })
       setOtp('')
 
+      if (result.mustChangePassword) {
+        navigate('/force-change-password', { replace: true })
+        return
+      }
+
       const targetPath =
         result.role === 'ADMIN' ? '/admin/dashboard' : getDashboardPathByRole(result.role || 'USER')
       navigate(targetPath, { replace: true })

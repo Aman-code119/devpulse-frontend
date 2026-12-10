@@ -6,6 +6,7 @@ import {
   AUTH_EVENTS,
   clearStoredAuth,
   extractEmail,
+  extractMustChangePassword,
   extractRole,
   extractTokens,
   getStoredAuth,
@@ -32,7 +33,7 @@ export function AuthProvider({ children }) {
         const nextUser = prev.user
           ? { ...prev.user, role: role || prev.user.role }
           : role
-            ? { email: extractEmail(null, accessToken), role }
+            ? { email: extractEmail(null, accessToken), role, mustChangePassword: false }
             : null
         if (nextUser) {
           setStoredUser(nextUser)
@@ -82,7 +83,8 @@ export function AuthProvider({ children }) {
 
     const role = extractRole(payload, accessToken)
     const userEmail = extractEmail(payload, accessToken, email)
-    const user = { email: userEmail, role }
+    const mustChangePassword = extractMustChangePassword(payload)
+    const user = { email: userEmail, role, mustChangePassword }
 
     setStoredTokens({ accessToken, refreshToken })
     setStoredUser(user)
@@ -90,11 +92,17 @@ export function AuthProvider({ children }) {
       setAuthState({ accessToken, refreshToken, user })
     })
 
-    return { accessToken, refreshToken, user, role, raw }
+    return { accessToken, refreshToken, user, role, mustChangePassword, raw }
   }, [])
 
   const completeOAuthLogin = useCallback(
-    ({ accessToken: rawAccess, refreshToken: rawRefresh = null, role: rawRole = null, email: rawEmail = null }) => {
+    ({
+      accessToken: rawAccess,
+      refreshToken: rawRefresh = null,
+      role: rawRole = null,
+      email: rawEmail = null,
+      mustChangePassword: rawMustChange = false,
+    }) => {
       const accessToken = sanitizeToken(rawAccess)
       const refreshToken = sanitizeToken(rawRefresh)
       if (!accessToken) {
@@ -103,7 +111,9 @@ export function AuthProvider({ children }) {
 
       const role = normalizeRole(rawRole) || extractRole(null, accessToken) || 'USER'
       const userEmail = extractEmail({ email: rawEmail }, accessToken, rawEmail)
-      const user = { email: userEmail, role }
+      const mustChangePassword =
+        rawMustChange === true || String(rawMustChange).toLowerCase() === 'true'
+      const user = { email: userEmail, role, mustChangePassword }
 
       setStoredTokens({ accessToken, refreshToken })
       setStoredUser(user)
@@ -111,7 +121,7 @@ export function AuthProvider({ children }) {
         setAuthState({ accessToken, refreshToken, user })
       })
 
-      return { accessToken, refreshToken, user, role }
+      return { accessToken, refreshToken, user, role, mustChangePassword }
     },
     []
   )
@@ -130,7 +140,8 @@ export function AuthProvider({ children }) {
 
     const role = extractRole(payload, accessToken) || 'USER'
     const userEmail = extractEmail(payload, accessToken, email)
-    const user = { email: userEmail, role }
+    const mustChangePassword = extractMustChangePassword(payload)
+    const user = { email: userEmail, role, mustChangePassword }
 
     setStoredTokens({ accessToken, refreshToken })
     setStoredUser(user)
@@ -138,7 +149,18 @@ export function AuthProvider({ children }) {
       setAuthState({ accessToken, refreshToken, user })
     })
 
-    return { accessToken, refreshToken, user, role, raw }
+    return { accessToken, refreshToken, user, role, mustChangePassword, raw }
+  }, [])
+
+  const completeForcedPasswordChange = useCallback(() => {
+    flushSync(() => {
+      setAuthState((prev) => {
+        if (!prev.user) return prev
+        const nextUser = { ...prev.user, mustChangePassword: false }
+        setStoredUser(nextUser)
+        return { ...prev, user: nextUser }
+      })
+    })
   }, [])
 
   const logout = useCallback(async () => {
@@ -157,6 +179,7 @@ export function AuthProvider({ children }) {
   const value = useMemo(() => {
     const role = authState.user?.role || null
     const isAuthenticated = Boolean(authState.accessToken && authState.user)
+    const mustChangePassword = Boolean(authState.user?.mustChangePassword)
 
     return {
       user: authState.user,
@@ -164,12 +187,21 @@ export function AuthProvider({ children }) {
       refreshToken: authState.refreshToken,
       role,
       isAuthenticated,
+      mustChangePassword,
       login,
       completeOAuthLogin,
       signup,
+      completeForcedPasswordChange,
       logout,
     }
-  }, [authState, login, completeOAuthLogin, signup, logout])
+  }, [
+    authState,
+    login,
+    completeOAuthLogin,
+    signup,
+    completeForcedPasswordChange,
+    logout,
+  ])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

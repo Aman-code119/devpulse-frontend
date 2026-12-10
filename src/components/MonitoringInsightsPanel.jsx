@@ -27,11 +27,11 @@ export default function MonitoringInsightsPanel({
   recentLogs = [],
   onInspectIncident,
   sectionTitle,
+  showLogsSection = true,
 }) {
   const navigate = useNavigate()
   const { preferences, accent, isCompact, cardSurfaceClass } = useUiPreferences()
 
-  const widgets = preferences.visibleWidgets || {}
   const mode = preferences.workspaceMode || 'executive'
   const thresholdMs = preferences.latencyThresholdMs || 300
   const isExecutive = mode === 'executive'
@@ -120,14 +120,7 @@ export default function MonitoringInsightsPanel({
     return recentLogs.slice(0, 15)
   }, [recentLogs, isWarRoom, isExecutive, thresholdMs])
 
-  const showTopGrid =
-    widgets.uptimePercentage !== false ||
-    widgets.avgLatencyGraph !== false ||
-    widgets.httpStatusBreakdown !== false
-
-  const showLogs = widgets.liveEndpointLogs !== false
-
-  if (!showTopGrid && !showLogs) return null
+  const showLogs = showLogsSection
 
   const cardPad = isExecutive ? 'p-6' : isDevops ? 'p-4' : 'p-5'
   const cellPy = isDevops ? 'py-1.5' : isCompact ? 'py-2' : 'py-3.5'
@@ -158,146 +151,141 @@ export default function MonitoringInsightsPanel({
         </div>
       )}
 
-      {showTopGrid && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {/* Uptime Percentage */}
-          {widgets.uptimePercentage !== false && (
-            <section className={`${cardSurfaceClass} flex flex-col justify-between rounded-xl ${cardPad}`}>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-emerald-400" />
-                  <h3 className="text-sm font-semibold text-zinc-100">Uptime Percentage</h3>
-                </div>
-                <span className="font-mono text-[11px] text-zinc-500">Live Ratio</span>
-              </div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        {/* 1. Uptime Percentage */}
+        <section className={`${cardSurfaceClass} flex flex-col justify-between rounded-xl ${cardPad}`}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-emerald-400" />
+              <h3 className="text-sm font-semibold text-zinc-100">Uptime Percentage</h3>
+            </div>
+            <span className="font-mono text-[11px] text-zinc-500">Live Ratio</span>
+          </div>
 
-              {uptimeMetric.available ? (
-                <div className="mt-4 space-y-3">
-                  <div className="font-mono text-3xl font-bold tracking-tight text-emerald-400">
-                    {uptimeMetric.percentage}%
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+          {uptimeMetric.available ? (
+            <div className="mt-4 space-y-3">
+              <div className="font-mono text-3xl font-bold tracking-tight text-emerald-400">
+                {uptimeMetric.percentage}%
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+                <div
+                  className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                  style={{ width: `${Math.min(100, Number(uptimeMetric.percentage))}%` }}
+                />
+              </div>
+              <p className="text-xs text-zinc-400">{uptimeMetric.detail}</p>
+            </div>
+          ) : (
+            <p className="mt-6 text-xs text-zinc-500">{uptimeMetric.detail}</p>
+          )}
+        </section>
+
+        {/* 2. Average Latency */}
+        <section className={`${cardSurfaceClass} flex flex-col justify-between rounded-xl ${cardPad}`}>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Clock className={`h-4 w-4 ${accent.text}`} />
+              <h3 className="text-sm font-semibold text-zinc-100">Average Latency</h3>
+            </div>
+            {latencySeries.avgMs !== null && (
+              <span
+                className={`font-mono text-xs font-semibold ${
+                  latencySeries.avgMs > thresholdMs ? 'text-amber-400' : 'text-zinc-200'
+                }`}
+              >
+                {latencySeries.avgMs} ms avg
+              </span>
+            )}
+          </div>
+
+          {latencySeries.points.length > 0 ? (
+            <div className="mt-4 space-y-2">
+              <div className="flex h-20 items-end gap-1 rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-2">
+                {latencySeries.points.map((pt, idx) => {
+                  const rt = Number(pt.responseTime)
+                  const heightPct = Math.max(
+                    12,
+                    Math.round((rt / latencySeries.maxMs) * 100)
+                  )
+                  const failed = isFailedTelemetryLog(pt)
+                  const slow = rt > thresholdMs
+                  const barClass = failed
+                    ? 'bg-red-500/85'
+                    : slow
+                      ? 'bg-amber-400/90'
+                      : 'bg-emerald-500/75 hover:bg-emerald-400'
+
+                  return (
                     <div
-                      className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-                      style={{ width: `${Math.min(100, Number(uptimeMetric.percentage))}%` }}
+                      key={pt.id ?? idx}
+                      title={`${pt.apiName || 'Endpoint'}: ${rt} ms (${pt.status || 'CHECK'})`}
+                      className={`flex-1 rounded-t-xs transition-all ${barClass}`}
+                      style={{ height: `${heightPct}%` }}
                     />
-                  </div>
-                  <p className="text-xs text-zinc-400">{uptimeMetric.detail}</p>
-                </div>
-              ) : (
-                <p className="mt-6 text-xs text-zinc-500">{uptimeMetric.detail}</p>
-              )}
-            </section>
-          )}
-
-          {/* Average Latency Graph */}
-          {widgets.avgLatencyGraph !== false && (
-            <section className={`${cardSurfaceClass} flex flex-col justify-between rounded-xl ${cardPad}`}>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Clock className={`h-4 w-4 ${accent.text}`} />
-                  <h3 className="text-sm font-semibold text-zinc-100">Average Latency</h3>
-                </div>
-                {latencySeries.avgMs !== null && (
-                  <span
-                    className={`font-mono text-xs font-semibold ${
-                      latencySeries.avgMs > thresholdMs ? 'text-amber-400' : 'text-zinc-200'
-                    }`}
-                  >
-                    {latencySeries.avgMs} ms avg
-                  </span>
-                )}
+                  )
+                })}
               </div>
-
-              {latencySeries.points.length > 0 ? (
-                <div className="mt-4 space-y-2">
-                  <div className="flex h-20 items-end gap-1 rounded-lg border border-zinc-800/80 bg-zinc-950/60 p-2">
-                    {latencySeries.points.map((pt, idx) => {
-                      const rt = Number(pt.responseTime)
-                      const heightPct = Math.max(
-                        12,
-                        Math.round((rt / latencySeries.maxMs) * 100)
-                      )
-                      const failed = isFailedTelemetryLog(pt)
-                      const slow = rt > thresholdMs
-                      const barClass = failed
-                        ? 'bg-red-500/85'
-                        : slow
-                          ? 'bg-amber-400/90'
-                          : 'bg-emerald-500/75 hover:bg-emerald-400'
-
-                      return (
-                        <div
-                          key={pt.id ?? idx}
-                          title={`${pt.apiName || 'Endpoint'}: ${rt} ms (${pt.status || 'CHECK'})`}
-                          className={`flex-1 rounded-t-xs transition-all ${barClass}`}
-                          style={{ height: `${heightPct}%` }}
-                        />
-                      )
-                    })}
-                  </div>
-                  <div className="flex justify-between font-mono text-[11px] text-zinc-500">
-                    <span>Last {latencySeries.points.length} checks</span>
-                    <span>Peak: {latencySeries.maxMs} ms</span>
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-6 text-xs text-zinc-500">
-                  No latency readings recorded yet from monitoring logs.
-                </p>
-              )}
-            </section>
-          )}
-
-          {/* HTTP Status Breakdown */}
-          {widgets.httpStatusBreakdown !== false && (
-            <section className={`${cardSurfaceClass} flex flex-col justify-between rounded-xl ${cardPad}`}>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <BarChart2 className={`h-4 w-4 ${accent.text}`} />
-                  <h3 className="text-sm font-semibold text-zinc-100">HTTP Status Breakdown</h3>
-                </div>
-                <span className="font-mono text-[11px] text-zinc-500">
-                  {statusBreakdown.total} checks
-                </span>
+              <div className="flex justify-between font-mono text-[11px] text-zinc-500">
+                <span>Last {latencySeries.points.length} checks</span>
+                <span>Peak: {latencySeries.maxMs} ms</span>
               </div>
-
-              {statusBreakdown.entries.length > 0 ? (
-                <div className="mt-4 space-y-2.5">
-                  {statusBreakdown.entries.slice(0, 4).map((item) => {
-                    const codeNum = Number(item.code)
-                    const barColor =
-                      codeNum >= 500
-                        ? 'bg-red-500'
-                        : codeNum >= 400
-                          ? 'bg-amber-500'
-                          : 'bg-emerald-500'
-                    const pct = Math.round((item.count / statusBreakdown.total) * 100)
-                    return (
-                      <div key={item.code} className="space-y-1">
-                        <div className="flex items-center justify-between font-mono text-xs">
-                          <span className="text-zinc-200">HTTP {item.code}</span>
-                          <span className="text-zinc-400">
-                            {item.count} ({pct}%)
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
-                          <div
-                            className={`h-full rounded-full ${barColor}`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              ) : (
-                <p className="mt-6 text-xs text-zinc-500">No HTTP status codes recorded yet.</p>
-              )}
-            </section>
+            </div>
+          ) : (
+            <p className="mt-6 text-xs text-zinc-500">
+              No latency readings recorded yet from monitoring logs.
+            </p>
           )}
-        </div>
-      )}
+        </section>
+
+        {/* 3. HTTP Status Breakdown */}
+        <section className={`${cardSurfaceClass} flex flex-col justify-between rounded-xl ${cardPad}`}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <BarChart2 className={`h-4 w-4 ${accent.text}`} />
+              <h3 className="text-sm font-semibold text-zinc-100">HTTP Status Breakdown</h3>
+            </div>
+            <span className="font-mono text-[11px] text-zinc-500">
+              {statusBreakdown.total} checks
+            </span>
+          </div>
+
+          {statusBreakdown.entries.length > 0 ? (
+            <div className="mt-4 space-y-2.5">
+              {statusBreakdown.entries.slice(0, 4).map((item) => {
+                const codeNum = Number(item.code)
+                const isNetErr = codeNum === 0
+                const barColor =
+                  isNetErr || codeNum >= 500
+                    ? 'bg-rose-500'
+                    : codeNum >= 400
+                      ? 'bg-amber-500'
+                      : 'bg-emerald-500'
+                const pct = Math.round((item.count / statusBreakdown.total) * 100)
+                return (
+                  <div key={item.code} className="space-y-1">
+                    <div className="flex items-center justify-between font-mono text-xs">
+                      <span className={isNetErr ? 'font-semibold text-rose-300' : 'text-zinc-200'}>
+                        {isNetErr ? 'NET ERR' : `HTTP ${item.code}`}
+                      </span>
+                      <span className="text-zinc-400">
+                        {item.count} ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                      <div
+                        className={`h-full rounded-full ${barColor}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <p className="mt-6 text-xs text-zinc-500">No HTTP status codes recorded yet.</p>
+          )}
+        </section>
+      </div>
 
       {/* Live Endpoint Logs (distinct presentation per workspace mode) */}
       {showLogs && (

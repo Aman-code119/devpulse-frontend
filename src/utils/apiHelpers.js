@@ -173,3 +173,26 @@ export function formatDiagnosticText(text) {
     .trim()
     .replace(/([a-z]{2,})([.!?])([A-Z])/g, '$1$2 $3')
 }
+
+export function computeAvgLatencyDisplay(stats, logs = []) {
+  const dtoVal =
+    stats?.avgLatency ??
+    stats?.averageLatency ??
+    stats?.avgResponseTime ??
+    stats?.averageResponseTime
+  if (dtoVal !== null && dtoVal !== undefined && dtoVal !== '' && !Number.isNaN(Number(dtoVal))) {
+    return `${Math.round(Number(dtoVal))} ms`
+  }
+
+  if (Array.isArray(logs) && logs.length > 0) {
+    const valid = logs
+      .map((entry) => Number(entry?.responseTime))
+      .filter((num) => Number.isFinite(num) && num >= 0)
+    if (valid.length > 0) {
+      const avg = Math.round(valid.reduce((sum, n) => sum + n, 0) / valid.length)
+      return `${avg} ms`
+    }
+  }
+
+  return '— ms'
+}

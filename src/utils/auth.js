@@ -115,6 +115,11 @@ export function extractEmail(raw, accessToken, fallbackEmail = null) {
   return fallbackEmail
 }
 
+export function extractMustChangePassword(raw) {
+  const data = unwrapApiData(raw)
+  return Boolean(data?.mustChangePassword ?? raw?.mustChangePassword)
+}
+
 export function extractResponseMessage(raw, fallback) {
   if (typeof raw === 'string' && raw.trim()) return raw
   if (raw && typeof raw === 'object' && typeof raw.message === 'string' && raw.message.trim()) {

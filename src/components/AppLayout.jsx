@@ -215,8 +215,8 @@ export default function AppLayout({ title, subtitle, actions, children }) {
       {/* Main Column */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col lg:h-full lg:overflow-y-auto">
         {/* Top Navbar */}
-        <header className="dp-border sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b bg-zinc-950/75 px-4 backdrop-blur-md sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="dp-border sticky top-0 z-20 flex min-h-16 items-center justify-between gap-4 border-b bg-zinc-950/75 px-6 py-4 backdrop-blur-md">
+          <div className="flex min-w-0 items-center gap-3.5">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -238,7 +238,7 @@ export default function AppLayout({ title, subtitle, actions, children }) {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <div className="flex shrink-0 items-center gap-3.5">
             {preferences.autoRefreshSeconds > 0 && (
               <span
                 title={`Polling active every ${preferences.autoRefreshSeconds}s`}

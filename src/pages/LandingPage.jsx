@@ -68,14 +68,16 @@ const PIPELINE_STEPS = [
 
 export default function LandingPage() {
   const navigate = useNavigate()
-  const { isAuthenticated, user, role } = useAuth()
+  const { isAuthenticated, user, role, mustChangePassword } = useAuth()
   const instantSectionRef = useRef(null)
   const instantUrlInputRef = useRef(null)
   const [highlightInstantCheck, setHighlightInstantCheck] = useState(false)
 
   const dashboardPath =
     isAuthenticated && user && (role === 'USER' || role === 'ADMIN')
-      ? getDashboardPathByRole(role)
+      ? mustChangePassword
+        ? '/force-change-password'
+        : getDashboardPathByRole(role)
       : null
 
   useEffect(() => {
@@ -93,7 +95,7 @@ export default function LandingPage() {
   }
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#09090B] text-zinc-100">
+    <div className="relative min-h-screen overflow-x-hidden bg-[var(--dp-bg-base)] text-zinc-100">
       {/* Architectural Grid & Atmospheric Glow */}
       <div
         aria-hidden="true"
@@ -101,32 +103,47 @@ export default function LandingPage() {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_75%_45%_at_50%_0%,rgba(16,185,129,0.16),rgba(6,182,212,0.06)_48%,transparent_78%)]"
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 75% 45% at 50% 0%, var(--dp-glow, rgba(16, 185, 129, 0.16)), rgba(6, 182, 212, 0.05) 48%, transparent 78%)',
+        }}
       />
 
       {/* Fixed Minimal Top Navbar */}
-      <header className="fixed top-0 right-0 left-0 z-50 border-b border-zinc-800/80 bg-[#09090B]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link to="/" className="inline-flex items-center">
-            <DevPulseLogo size="sm" />
-          </Link>
+      <header className="fixed top-0 right-0 left-0 z-50 border-b border-zinc-800/80 bg-[var(--dp-bg-base)]/90 backdrop-blur-md">
+        <div className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 px-6 lg:px-10">
+          <div className="flex flex-1 items-center">
+            <Link to="/" className="inline-flex items-center">
+              <DevPulseLogo size="sm" />
+            </Link>
+          </div>
 
           <nav
             aria-label="Primary"
-            className="hidden items-center gap-7 text-sm font-medium text-zinc-400 md:flex"
+            className="hidden items-center justify-center gap-2 text-sm md:flex"
           >
-            <a href="#features" className="transition hover:text-zinc-100">
+            <a
+              href="#features"
+              className="rounded-lg px-3.5 py-1.5 font-medium text-slate-300 transition-all hover:bg-emerald-500/10 hover:text-emerald-400 hover:drop-shadow-[0_0_10px_rgba(52,211,153,0.55)]"
+            >
               Features
             </a>
-            <a href="#instant-check" className="transition hover:text-emerald-300">
+            <a
+              href="#instant-check"
+              className="rounded-lg px-3.5 py-1.5 font-medium text-slate-300 transition-all hover:bg-emerald-500/10 hover:text-emerald-400 hover:drop-shadow-[0_0_10px_rgba(52,211,153,0.55)]"
+            >
               Instant Check
             </a>
-            <a href="#architecture" className="transition hover:text-zinc-100">
+            <a
+              href="#architecture"
+              className="rounded-lg px-3.5 py-1.5 font-medium text-slate-300 transition-all hover:bg-emerald-500/10 hover:text-emerald-400 hover:drop-shadow-[0_0_10px_rgba(52,211,153,0.55)]"
+            >
               Architecture
             </a>
           </nav>
 
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex flex-1 items-center justify-end gap-2.5 sm:gap-3">
             {dashboardPath ? (
               <Link
                 to={dashboardPath}
@@ -156,7 +173,7 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <main className="relative z-10 pt-16">
+      <main className="relative z-10 pt-18">
         {/* Logo-First Centered Hero */}
         <section className="mx-auto max-w-5xl px-4 pb-16 pt-12 text-center sm:px-6 sm:pt-16">
           <div className="flex flex-col items-center">

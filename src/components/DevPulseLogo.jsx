@@ -1,41 +1,35 @@
 export default function DevPulseLogo({ size = 'md', showText = true }) {
   const iconSizes = {
-    sm: 'h-9 w-9 rounded-xl',
-    md: 'h-10 w-10 rounded-xl',
-    lg: 'h-12 w-12 rounded-xl',
-    xl: 'h-20 w-20 rounded-2xl',
+    sm: 'w-10 h-10 p-0.5 rounded-xl',
+    md: 'w-10 h-10 p-0.5 rounded-xl',
+    lg: 'w-12 h-12 p-0.5 rounded-xl',
+    xl: 'w-20 h-20 p-0.5 rounded-2xl shadow-[0_0_28px_rgba(16,185,129,0.3)] mx-auto',
   }
 
   const textSizes = {
-    sm: 'text-base',
-    md: 'text-lg',
-    lg: 'text-2xl',
-    xl: 'text-3xl sm:text-4xl',
+    sm: 'text-lg font-bold',
+    md: 'text-lg font-bold',
+    lg: 'text-2xl font-bold',
+    xl: 'text-3xl sm:text-4xl font-bold',
   }
 
   return (
     <div className="inline-flex items-center gap-2.5">
       <div
-        className={`relative shrink-0 overflow-hidden rounded-xl border border-emerald-500/30 bg-[#05080b] ${iconSizes[size] || iconSizes.md}`}
-        style={{
-          boxShadow:
-            size === 'xl'
-              ? '0 0 38px -6px rgba(16, 185, 129, 0.6), inset 0 1px 0 rgba(255,255,255,0.1)'
-              : '0 0 18px -5px rgba(16, 185, 129, 0.45)',
-        }}
+        className={`flex shrink-0 items-center justify-center overflow-hidden border border-emerald-500/35 bg-[#05080D] ${iconSizes[size] || iconSizes.md}`}
       >
         <img
           src="/logo.jpg"
           alt="DevPulse Logo"
-          className="h-full w-full scale-150 object-cover object-center brightness-110 contrast-110"
+          className="h-full w-full scale-105 object-contain object-center select-none"
         />
       </div>
 
       {showText && (
         <span
-          className={`font-semibold tracking-tight text-zinc-100 ${textSizes[size] || textSizes.md}`}
+          className={`tracking-tight text-[#F8FAFC] ${textSizes[size] || textSizes.md}`}
         >
-          Dev<span className="text-emerald-400">Pulse</span>
+          Dev<span style={{ color: 'var(--dp-accent, #10B981)' }}>Pulse</span>
         </span>
       )}
     </div>
